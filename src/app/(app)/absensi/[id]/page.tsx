@@ -6,7 +6,6 @@ import { ArrowLeft, CalendarDays, ChartColumn, QrCode, Search } from "lucide-rea
 import { AbsensiBelumMenyala } from "@/components/absensi/belum-menyala";
 import { PanelScan } from "@/components/absensi/panel-scan";
 import { PilihStatus } from "@/components/absensi/pilih-status";
-import { PageHeader } from "@/components/layout/page-header";
 import { JamSesi } from "@/components/waktu/jam-server";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -23,7 +22,7 @@ import {
 import { catatKode, ubahStatusPeserta } from "@/lib/absensi/actions";
 import { LABEL_ALASAN_IZIN } from "@/lib/label";
 import { createClient } from "@/lib/supabase/server";
-import { tanggalJam } from "@/lib/waktu";
+import { jam, jamDetik, tanggalJam } from "@/lib/waktu";
 import { FormOtomatis } from "@/components/ui/form-otomatis";
 import { Memuat } from "@/components/ui/memuat";
 
@@ -141,140 +140,169 @@ async function DetailSesi({ params, cari }: { params: Promise<{ id: string }>; c
   const bolehCatat = bolehCatatSesi(akses, sesi);
   const wilayah = sesi.kelompok_id ? (namaKelompok.get(sesi.kelompok_id) ?? "Kelompok") : "Seluruh desa";
 
-  return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title={sesi.nama}
-        description={`${tanggalJam(sesi.mulai)}${sesi.selesai ? ` – ${tanggalJam(sesi.selesai)}` : ""} · ${wilayah}`}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {hrefPertemuan && (
-              <Link href={hrefPertemuan} className={buttonClass("netral", "h-9 px-4")}>
-                <CalendarDays className="size-4" aria-hidden />
-                Pertemuan
-              </Link>
-            )}
-            <Link href={`/absensi/rekap?jenis=sesi&sesi=${sesi.id}`} className={buttonClass("netral", "h-9 px-4")}>
-              <ChartColumn className="size-4" aria-hidden />
-              Rekap
-            </Link>
-            {sesi.hanya_generus && <Badge nada="utama">Generus saja</Badge>}
-            <JamSesi buka={waktuAbsensi.buka} tutup={waktuAbsensi.tutup} ditutup={sesi.ditutup} />
-          </div>
-        }
-      />
+  /** Tautan filter peserta yang mempertahankan pencarian. */
+  const keTampil = (t: string) => {
+    const u = new URLSearchParams();
+    if (q) u.set("q", q);
+    if (t !== "semua") u.set("tampil", t);
+    const str = u.toString();
+    return str ? `/absensi/${sesi.id}?${str}` : `/absensi/${sesi.id}`;
+  };
+  const jumlahTampil: Record<keyof typeof TAMPIL, number> = { semua: daftar.length, belum, ...jumlah };
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+  return (
+    <div className="flex flex-col gap-4 sm:gap-5">
+      <header className="flex flex-col gap-4 pt-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight lg:text-3xl">{sesi.nama}</h1>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted sm:text-[0.95rem]">
+            {tanggalJam(sesi.mulai)}
+            {sesi.selesai ? ` – ${jam(sesi.selesai)} WIB` : ""} · {wilayah}
+            {sesi.hanya_generus && <Badge nada="utama">Generus</Badge>}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {hrefPertemuan && (
+            <Link href={hrefPertemuan} className={buttonClass("netral", "h-10 px-4")}>
+              <CalendarDays className="size-4" aria-hidden />
+              Pertemuan
+            </Link>
+          )}
+          <Link href={`/absensi/rekap?jenis=sesi&sesi=${sesi.id}`} className={buttonClass("netral", "h-10 px-4")}>
+            <ChartColumn className="size-4" aria-hidden />
+            Rekap
+          </Link>
+          <JamSesi buka={waktuAbsensi.buka} tutup={waktuAbsensi.tutup} ditutup={sesi.ditutup} />
+        </div>
+      </header>
+
+      <div className="grid grid-cols-4 gap-2 sm:gap-3">
         {[
           { label: "Hadir", nilai: jumlah.hadir, kelas: "text-success" },
           { label: "Izin", nilai: jumlah.izin, kelas: "text-primary" },
           { label: "Sakit", nilai: jumlah.sakit, kelas: "text-warning" },
-          { label: "Belum tercatat", nilai: belum, kelas: "text-muted" },
+          { label: "Belum", labelPanjang: "Belum tercatat", nilai: belum, kelas: "text-muted" },
         ].map((s) => (
-          <Card key={s.label} className="flex flex-col gap-1">
-            <span className="text-sm text-muted">{s.label}</span>
-            <span className={`text-3xl font-bold ${s.kelas}`}>{s.nilai}</span>
-          </Card>
+          <div key={s.label} className="flex flex-col rounded-card bg-surface px-2 py-3 text-center sm:px-5 sm:py-4 sm:text-left">
+            <span className={`block text-2xl font-semibold tabular-nums sm:text-3xl ${s.kelas}`}>{s.nilai}</span>
+            <span className="block text-xs text-muted sm:order-first sm:text-sm">
+              <span className="sm:hidden">{s.label}</span>
+              <span className="hidden sm:inline">{s.labelPanjang ?? s.label}</span>
+            </span>
+          </div>
         ))}
       </div>
 
-      <p className="-mt-2 px-1 text-sm text-muted">
-        Absensi otomatis terbuka {tanggalJam(waktuAbsensi.buka)} dan tertutup {tanggalJam(waktuAbsensi.tutup)}.
-        Nama, waktu, dan peserta mengikuti pertemuannya di Kegiatan; bila pertemuan ditandai libur, absensi ini ikut
-        terhapus.
-      </p>
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[25rem_minmax(0,1fr)] lg:items-start lg:gap-5">
+        <div className="flex flex-col gap-4 lg:sticky lg:top-6">
+          {bolehCatat && !waktuScan ? (
+            <Card className="flex flex-col gap-4">
+              <h2 className="text-[1.0625rem] font-semibold">Scan kehadiran</h2>
+              <PanelScan catat={catatKode.bind(null, sesi.id)} bolehLihatKeringanan={akses.bolehLihatKeringanan} />
+              <Link href={`/layar/${sesi.id}`} target="_blank" className={buttonClass("kedua", "w-full")}>
+                <QrCode className="size-4" aria-hidden />
+                Tampilkan QR layar
+              </Link>
+            </Card>
+          ) : (
+            bolehCatat && (
+              <Card className="text-sm text-muted">
+                {waktuScan === "lewat_waktu"
+                  ? "Absensi sudah tertutup otomatis: scan kartu & QR layar tidak diterima lagi."
+                  : `Scan kartu & QR layar terbuka otomatis ${tanggalJam(waktuAbsensi.buka)}.`}{" "}
+                Kehadiran yang belum tercatat tetap bisa diisi dari daftar peserta.
+              </Card>
+            )
+          )}
+          <p className="px-1 text-xs text-muted">
+            Absensi otomatis terbuka {tanggalJam(waktuAbsensi.buka)} dan tertutup {tanggalJam(waktuAbsensi.tutup)}. Nama,
+            waktu, dan peserta mengikuti pertemuannya di Kegiatan; bila pertemuan ditandai libur, absensi ini ikut
+            terhapus.
+          </p>
+        </div>
 
-      {bolehCatat && waktuScan && (
-        <Card className="text-sm text-muted">
-          {waktuScan === "lewat_waktu"
-            ? "Absensi sudah tertutup otomatis: scan kartu & QR layar tidak diterima lagi."
-            : `Scan kartu & QR layar terbuka otomatis ${tanggalJam(waktuAbsensi.buka)}.`}{" "}
-          Kehadiran yang belum tercatat tetap bisa diisi dari daftar di bawah.
-        </Card>
-      )}
-      {bolehCatat && !waktuScan && (
-        <Card>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-semibold">Scan kehadiran</h2>
-            <Link href={`/layar/${sesi.id}`} target="_blank" className={buttonClass("kedua", "h-9 px-4")}>
-              <QrCode className="size-4" aria-hidden />
-              Tampilkan QR layar (generus)
-            </Link>
+        <section className="overflow-hidden rounded-card bg-surface">
+          <div className="flex flex-col gap-3 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[1.0625rem] font-semibold">Peserta</h2>
+              {bolehCatat && <span className="hidden text-xs text-muted sm:inline">H = hadir · I = izin · S = sakit</span>}
+            </div>
+            <FormOtomatis>
+              {tampil !== "semua" && <input type="hidden" name="tampil" value={tampil} />}
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" aria-hidden />
+                <input
+                  name="q"
+                  type="search"
+                  defaultValue={q}
+                  placeholder="Cari nama atau kode jamaah"
+                  aria-label="Cari peserta"
+                  className={`${INPUT_CLASS} w-full rounded-pill pl-11`}
+                />
+              </div>
+            </FormOtomatis>
+            <nav aria-label="Tampilkan" className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+              {(Object.keys(TAMPIL) as (keyof typeof TAMPIL)[]).map((t) => (
+                <Link
+                  key={t}
+                  href={keTampil(t)}
+                  aria-current={tampil === t ? "true" : undefined}
+                  className={`flex h-8 shrink-0 items-center gap-1.5 rounded-pill px-3 text-sm transition-colors duration-200 ease-oneui ${
+                    tampil === t ? "bg-primary font-semibold text-primary-fg" : "bg-surface text-fg ring-1 ring-border hover:bg-surface-muted"
+                  }`}
+                >
+                  {TAMPIL[t]}
+                  <span className="tabular-nums opacity-80">{jumlahTampil[t]}</span>
+                </Link>
+              ))}
+            </nav>
           </div>
-          <PanelScan catat={catatKode.bind(null, sesi.id)} bolehLihatKeringanan={akses.bolehLihatKeringanan} />
-        </Card>
-      )}
 
-      <section className="flex flex-col gap-3">
-        <FormOtomatis className="flex flex-col gap-3 rounded-card bg-surface p-4 sm:flex-row sm:p-5">
-          <div className="relative sm:flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" aria-hidden />
-            <input
-              name="q"
-              type="search"
-              defaultValue={q}
-              placeholder="Cari nama atau kode jamaah"
-              aria-label="Cari peserta"
-              className={`${INPUT_CLASS} w-full pl-11`}
-            />
-          </div>
-          <select name="tampil" defaultValue={tampil} aria-label="Tampilkan" className={`${INPUT_CLASS} w-full sm:w-48`}>
-            {Object.entries(TAMPIL).map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </FormOtomatis>
-
-        <p className="px-1 text-sm text-muted">
-          {terlihat.length} dari {daftar.length} peserta
-          {sesi.hanya_generus ? " (generus aktif)" : " (jamaah aktif)"}
-        </p>
-        {terlihat.length === 0 ? (
-          <Card className="text-center text-sm text-muted">Tidak ada peserta yang cocok.</Card>
-        ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-card bg-surface">
-            {terlihat.map((p) => {
-              const c = petaCatatan.get(p.id);
-              const nilai = !c ? "" : c.status === "izin" ? `izin:${c.alasan_izin}` : c.status;
-              return (
-                <li key={p.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <Link href={`/jamaah/${p.id}`} className="font-medium hover:underline">
-                        {p.nama_lengkap}
-                      </Link>
-                      {ringan.has(p.id) && <Badge>Keringanan</Badge>}
+          {terlihat.length === 0 ? (
+            <p className="border-t border-border px-5 py-8 text-center text-sm text-muted">Tidak ada peserta yang cocok.</p>
+          ) : (
+            <ul>
+              {terlihat.map((p) => {
+                const c = petaCatatan.get(p.id);
+                const nilai = !c ? "" : c.status === "izin" ? `izin:${c.alasan_izin}` : c.status;
+                return (
+                  <li key={p.id} className="flex items-center gap-3 border-t border-border px-4 py-3 sm:px-5">
+                    <span
+                      aria-hidden
+                      className="hidden size-9 shrink-0 items-center justify-center rounded-pill bg-primary-soft text-sm font-semibold text-primary sm:flex"
+                    >
+                      {p.nama_lengkap.charAt(0).toUpperCase()}
                     </span>
-                    <span className="block truncate text-sm text-muted">
-                      {[
-                        p.kode,
-                        sesi.kelompok_id ? null : namaKelompok.get(p.kelompok_id),
-                        c
-                          ? `${c.status === "izin" ? `Izin (${LABEL_ALASAN_IZIN[c.alasan_izin ?? ""]?.toLowerCase()})` : c.status === "hadir" ? "Hadir" : "Sakit"} · ${c.jalur === "kartu" ? "scan kartu" : c.jalur === "layar" ? "scan layar" : "dicatat admin"} · ${tanggalJam(c.dicatat_at)}`
-                          : "Belum tercatat",
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <Link href={`/jamaah/${p.id}`} className="font-semibold hover:underline">
+                          {p.nama_lengkap}
+                        </Link>
+                        {ringan.has(p.id) && <Badge>Keringanan</Badge>}
+                      </span>
+                      <span className="block truncate text-xs text-muted tabular-nums sm:text-sm">
+                        {[
+                          sesi.kelompok_id ? null : namaKelompok.get(p.kelompok_id),
+                          c
+                            ? `${c.status === "izin" ? `Izin (${LABEL_ALASAN_IZIN[c.alasan_izin ?? ""]?.toLowerCase()})` : c.status === "hadir" ? "Hadir" : "Sakit"} · ${c.jalur === "kartu" ? "scan kartu" : c.jalur === "layar" ? "scan layar" : "dicatat admin"} · ${jamDetik(c.dicatat_at)}`
+                            : "Belum tercatat",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
                     </span>
-                  </span>
-                  {bolehCatat ? (
-                    <PilihStatus
-                      aksi={ubahStatusPeserta.bind(null, sesi.id, p.id)}
-                      nilai={nilai}
-                      nama={p.nama_lengkap}
-                    />
-                  ) : (
-                    c && <Badge nada={c.status === "hadir" ? "sukses" : "netral"}>{c.status}</Badge>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
+                    {bolehCatat ? (
+                      <PilihStatus aksi={ubahStatusPeserta.bind(null, sesi.id, p.id)} nilai={nilai} nama={p.nama_lengkap} />
+                    ) : (
+                      c && <Badge nada={c.status === "hadir" ? "sukses" : "netral"}>{c.status}</Badge>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

@@ -54,7 +54,7 @@ dengan teliti sebelum dipakai banyak orang:
 | A1c ✓ | **Jam & tanggal realtime (WIB, mengikuti jam server)** (usul Reno) | Di Beranda admin & jamaah, QR layar (besar), halaman sesi absensi, pemindai QR; hasil absen menyebut "Tercatat pukul … WIB" dari waktu database. Jam HP tidak dipakai supaya tidak bisa disalahgunakan. |
 | A2 | **Pengaturan & Panel pengembang** | Halaman kerja pertama dengan pola baru: judul besar, kartu per bagian, aksi utama satu per layar, nyaman di HP. |
 | A3 | **Jamaah** (daftar, detail, tambah/ubah, keluarga, Perlu dicek, kenaikan kelas) | Didahulukan sebelum A2 (Reno, 3 Des 2026) dan menjadi pola halaman kerja pertama. Tahap 1 ✓: daftar, detail, tambah/ubah. Tahap 2: keluarga, Perlu dicek, kenaikan kelas. |
-| A4 | **Absensi** (sesi, scan, rekap, laporan, izin, kartu, akun) | Pola halaman kerja yang sama. |
+| A4 | **Absensi** (sesi, scan, rekap, laporan, izin, kartu, akun) | Tahap 1 ✓: halaman utama & sesi. Tahap 2 (sub-halaman): rekap, laporan, izin, kartu, akun. |
 | A5 | **Kegiatan** (kalender, pertemuan, kelola, pengajar, pengumuman) | Pola halaman kerja yang sama. |
 | A6 | **Area jamaah lain** (Jadwal, Kehadiran, Rapor, Profil, Alamat, Izin, Scan, PIN) | Dibangun untuk semua kategori jamaah (bukan khusus generus), siap dipakai Tahap B. |
 
@@ -78,7 +78,11 @@ kode → uji di HP & laptop → PR → "OK, jalankan" → gabung.
 
 Urutan yang diusulkan:
 
-1. A1 → A1b → A1c → A3 (Jamaah, didahulukan) → A2.
+1. A1 → A1b → A1c → A3 tahap 1 (Jamaah) → **halaman utama** dulu (Reno, 3 Des
+   2026): Absensi (A4) → Kegiatan (A5) → Pengaturan (A2) → area jamaah
+   Jadwal, Scan, Kehadiran, Profil (A6) → baru **sub-halaman** tiap halaman
+   utama (Jamaah tahap 2, Rekap/Laporan/Izin/Kartu/Akun, Pertemuan/Kelola,
+   bagian Pengaturan, dst.).
 2. B1 (dokumen) sambil menunggu jawaban pengurus.
 3. B2 → B3 → B4 (fondasi akun & pemilih peran).
 4. A3 → A4 → A5 (halaman kerja pengurus, sudah memakai pemilih peran).
