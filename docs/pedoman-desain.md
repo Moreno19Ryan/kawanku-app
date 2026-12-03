@@ -129,6 +129,19 @@ Pola halaman kerja pertama (dipakai juga untuk A2, A4, A5):
   bagian dalam kartu, navigasi bagian (chip di HP, daftar di laptop bersama
   pratinjau kategori), bilah **Batal / Simpan** menempel di bawah layar.
 
+## Absensi (A4)
+
+- **Utama**: panel biru **Hari ini** (`HariIniAbsensi`: jam server, jendela
+  absensi + garis, hadir/peserta, tombol Buka absensi & QR layar), lalu
+  "Sedang dibuka" dan "Riwayat absensi" dengan garis hadir/peserta. Laptop:
+  kolom kanan berisi pintasan (Laporan, Rekap, Kartu QR, Akun generus), izin
+  menunggu, keterangan absensi otomatis; HP: pintasan 4 ikon & izin di bawah
+  panel.
+- **Sesi**: jam server di kepala, empat angka (Hadir/Izin/Sakit/Belum); laptop:
+  kotak scan menempel di kiri, daftar peserta di kanan dengan chip filter
+  (berisi jumlah) dan tombol cepat **H / I / S** (`PilihStatus`; Izin memilih
+  alasan, × mengosongkan).
+
 **Aturan sejak 28 Okt 2026 (Reno): setiap halaman dibuat dua versi, HP dan
 laptop/PC**; area jamaah tidak lagi dibatasi selebar HP di laptop.
 

@@ -180,7 +180,7 @@ Catatan Next.js 16: file `middleware.ts` sudah diganti namanya menjadi
   buka/tutup. Lembar
   cetak kartu di `/cetak/kartu` (di luar layout admin). Pertemuan hari
   ini: `KartuHariIni` (kartu mengambang di Beranda admin: terdekat + hadir +
-  tombol absensi) dan `PertemuanHariIni` (daftar di Absensi). Kamera QR
+  tombol absensi) dan `HariIniAbsensi` (panel biru di Absensi: jam server, jendela, hadir/peserta). Kamera QR
   (`KameraQr`, jsQR + bantuan izin per browser) dipakai pemindai generus dan
   "Scan pakai kamera HP" di halaman sesi.
 - Akun generus (Fase 2b): login di `/masuk` (username + PIN). PIN diperiksa
@@ -319,7 +319,7 @@ src/
     globals.css         # design token
     favicon.ico, icon.svg, apple-icon.png   # ikon tab & iPhone (otomatis)
   components/
-    absensi/            # PertemuanHariIni, PanelScan (scanner USB), PilihStatus, TombolCetak,
+    absensi/            # HariIniAbsensi, PanelScan (scanner USB), PilihStatus (H/I/S), TombolCetak,
                         # LayarQr, form akun generus
     kegiatan/           # DaftarKejadian, EditorJadwal, form kegiatan & pertemuan
     generus/            # FormMasukGenerus, FormGantiPin, PemindaiQr (jsQR), HasilAbsen

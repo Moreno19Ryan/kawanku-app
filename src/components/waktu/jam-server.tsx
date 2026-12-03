@@ -310,3 +310,40 @@ export function AksiJadwal({
   const sedangTerbuka = sekarang === null ? awalTerbuka : keadaanAbsensi(sekarang, buka, tutup) === "terbuka";
   return <>{sedangTerbuka ? terbuka : tertutup}</>;
 }
+
+/** Pil jam di atas panel biru (Absensi → Hari ini). */
+export function JamPilTerang() {
+  const sekarang = useJamServer();
+  return (
+    <span
+      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-pill bg-white/15 px-3 text-sm font-semibold tabular-nums"
+      aria-label="Jam server"
+    >
+      <Clock className="size-4" aria-hidden />
+      {sekarang === null ? "--.--" : jamDetik(sekarang)}
+    </span>
+  );
+}
+
+/** Keadaan jendela absensi + garis kemajuan, untuk panel biru. */
+export function JendelaAbsensi({ buka, tutup }: { buka: string; tutup: string }) {
+  const sekarang = useJamServer();
+  const keadaan = sekarang === null ? null : keadaanAbsensi(sekarang, buka, tutup);
+  const awal = Date.parse(buka);
+  const akhir = Date.parse(tutup);
+  const persen = sekarang === null ? 0 : Math.min(100, Math.max(0, ((sekarang - awal) / (akhir - awal)) * 100));
+  return (
+    <div>
+      <p className="flex items-center gap-2 text-sm">
+        <span
+          className={`size-2 rounded-pill ${keadaan === "terbuka" ? "bg-success ring-2 ring-white/70" : "bg-white/50"}`}
+          aria-hidden
+        />
+        {keadaan ? TEKS_KEADAAN[keadaan](buka, tutup) : "Menyesuaikan jam…"}
+      </p>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-pill bg-white/25" aria-hidden>
+        <div className="h-full rounded-pill bg-white transition-[width] duration-1000 ease-linear" style={{ width: `${persen}%` }} />
+      </div>
+    </div>
+  );
+}
