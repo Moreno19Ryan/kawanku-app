@@ -289,7 +289,7 @@ src/
       error.tsx         # galat tak terduga: coba lagi + kontak pengembang
     api/wilayah/        # GET daftar wilayah di bawah kode induk (untuk PilihWilayah)
       dashboard/page.tsx
-      jamaah/           # daftar + cari/filter, baru/ (tambah), [id]/ (detail & ubah),
+      jamaah/           # daftar + cari/filter, baru/ (tambah), [id]/ (detail), [id]/ubah/ (ubah data),
                         # periksa/ (Perlu dicek: kelengkapan data untuk dirapikan admin),
                         # kenaikan-kelas/ (naik kelas tahunan per kelompok),
                         # keluarga/ (daftar KK) & keluarga/[id]/ (anggota & hubungan)

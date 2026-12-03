@@ -113,6 +113,22 @@ Mulai dari halaman masuk (`/masuk` & `/login`).
   hasil absen & hasil scan kartu ("Tercatat pukul 19.24.08 WIB", dari catatan
   database).
 
+## Halaman kerja: Jamaah (A3)
+
+Pola halaman kerja pertama (dipakai juga untuk A2, A4, A5):
+
+- **Daftar**: judul besar + ringkasan satu baris; laptop: aksi di kanan judul
+  dan kartu angka (Aktif, Generus, Caberawit, Perlu dicek); HP: pintasan
+  bergeser di bawah judul dan tombol **Tambah** mengambang di atas menu bawah.
+  Cari + pilihan berbentuk chip (bukan kotak pilihan); daftar dikelompokkan per
+  huruf awal seperti daftar kontak.
+- **Detail**: kartu profil gaya kontak One UI (inisial besar, nama, kode,
+  label, 3 tombol cepat); laptop: kolom kiri menempel (profil + kehadiran
+  3 bulan), kanan kartu per bagian; HP: bertumpuk.
+- **Ubah/tambah** di halaman sendiri (`/jamaah/[id]/ubah`, `/jamaah/baru`):
+  bagian dalam kartu, navigasi bagian (chip di HP, daftar di laptop bersama
+  pratinjau kategori), bilah **Batal / Simpan** menempel di bawah layar.
+
 **Aturan sejak 28 Okt 2026 (Reno): setiap halaman dibuat dua versi, HP dan
 laptop/PC**; area jamaah tidak lagi dibatasi selebar HP di laptop.
 

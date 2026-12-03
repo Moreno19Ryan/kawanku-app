@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { CircleAlert, CircleCheck } from "lucide-react";
-import { FormJamaah } from "@/components/jamaah/form-jamaah";
+import { CircleAlert, CircleCheck, Home, Pencil, QrCode } from "lucide-react";
 import {
   FormIdentitas,
   FormKontak,
@@ -30,10 +29,9 @@ import {
   simpanIdentitas,
   simpanKontak,
   simpanPribadi,
-  ubahJamaah,
   ubahStatusJamaah,
 } from "@/lib/jamaah/actions";
-import { getAksesJamaah, getAturanKategori } from "@/lib/jamaah/akses";
+import { getAksesJamaah } from "@/lib/jamaah/akses";
 import { formatNoHp } from "@/lib/jamaah/format";
 import { buatKeluargaDariJamaah, hubungkanKeKeluarga } from "@/lib/jamaah/keluarga-actions";
 import { cariPemeriksaan, getPerluDicek } from "@/lib/jamaah/periksa";
@@ -48,7 +46,8 @@ import {
   labelJenisMuballigh,
   labelMuballigh,
 } from "@/lib/label";
-import { sudahLewat } from "@/lib/absensi/akses";
+import { getAksesAbsensi, sudahLewat } from "@/lib/absensi/akses";
+import { sejakHari } from "@/lib/sistem/jejak";
 import { createClient } from "@/lib/supabase/server";
 import { tanggalJam, tanggalPanjang, waktuRelatif } from "@/lib/waktu";
 import { Memuat } from "@/components/ui/memuat";
@@ -153,12 +152,7 @@ async function Detail({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ id }, cari, akses, aturan] = await Promise.all([
-    params,
-    searchParams,
-    getAksesJamaah(),
-    getAturanKategori(),
-  ]);
+  const [{ id }, cari, akses] = await Promise.all([params, searchParams, getAksesJamaah()]);
   if (!akses || akses.kelompokLihat.length === 0) return <JamaahBelumMenyala />;
 
   const supabase = await createClient();
@@ -257,73 +251,155 @@ async function Detail({
     .map(cariPemeriksaan)
     .filter((p) => p !== undefined);
 
+  // Kehadiran 3 bulan: sesi yang kenaan jamaah ini (wilayah & sasaran) vs catatannya.
+  // Batas tetap RLS: tanpa izin absensi, sesi tidak terbaca dan kartunya disembunyikan.
+  const aksesAbsensi = await getAksesAbsensi();
+  const { data: sesi } = await supabase
+    .from("sesi_absensi")
+    .select("id, mulai")
+    .or(`kelompok_id.is.null,kelompok_id.eq.${j.kelompok_id}`)
+    .in("hanya_generus", j.termasuk_generus ? [true, false] : [false])
+    .gte("mulai", sejakHari(90))
+    .lte("mulai", new Date().toISOString())
+    .order("mulai", { ascending: false })
+    .returns<{ id: string; mulai: string }[]>();
+  const { data: catatan } = sesi?.length
+    ? await supabase
+        .from("absensi")
+        .select("sesi_id, status")
+        .eq("jamaah_id", j.id)
+        .in(
+          "sesi_id",
+          sesi.map((x) => x.id),
+        )
+        .returns<{ sesi_id: string; status: string }[]>()
+    : { data: [] as { sesi_id: string; status: string }[] };
+  const hadirIds = new Set((catatan ?? []).filter((c) => c.status === "hadir").map((c) => c.sesi_id));
+  const kehadiran = sesi?.length
+    ? {
+        total: sesi.length,
+        hadir: hadirIds.size,
+        terakhir: sesi.find((x) => hadirIds.has(x.id))?.mulai ?? null,
+      }
+    : null;
+  const bolehKartu = Boolean(aksesAbsensi?.kelompokKartu.some((k) => k.id === j.kelompok_id));
+
+  const tombolCepat = [
+    bolehUbah && { href: `/jamaah/${j.id}/ubah`, label: "Ubah", ikon: Pencil },
+    bolehKartu && {
+      href: `/absensi/kartu?kelompok=${j.kelompok_id}&q=${encodeURIComponent(j.kode)}`,
+      label: "Kartu QR",
+      ikon: QrCode,
+    },
+    lihatKeluarga && { href: "#keluarga", label: "Keluarga", ikon: Home },
+  ].filter((t) => !!t);
+
   return (
-    <>
-      <PageHeader
-        title={j.nama_lengkap}
-        description={j.nama_panggilan ? `Dipanggil ${j.nama_panggilan}` : undefined}
-      />
-      {akses.admin.izinGlobal.includes("sistem.kelola") && (
-        <p className="-mt-2 mb-4 text-sm sm:mb-6">
-          <Link href={`/pengaturan/jejak?jamaah=${j.id}&hari=180`} className="text-primary">
-            Lihat jejak perubahan data jamaah ini
-          </Link>
-        </p>
-      )}
-
-      {perluDicek.length > 0 && (
-        <Card className="mb-4 flex items-start gap-3 bg-warning/10 sm:mb-6">
-          <CircleAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
-          <div className="text-sm">
-            <p className="font-semibold">Perlu dicek</p>
-            <ul className="mt-1 list-disc pl-4 text-muted">
-              {perluDicek.map((p) => (
-                <li key={p.kode}>
-                  <span className="font-medium text-fg">{p.judul}.</span> {p.saran}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Card>
-      )}
-
-      {usulan.length > 0 && (
-        <div className="mb-4 sm:mb-6">
-          <DaftarUsulan usulan={usulan} tampilkanNama={false} />
-        </div>
-      )}
-
-      {perubahan.length > 0 && (
-        <div className="mb-4 sm:mb-6">
-          <DaftarPerubahan perubahan={perubahan} tampilkanNama={false} />
-        </div>
-      )}
-
-      {baru && (
-        <Card className="mb-4 flex items-center gap-3 bg-success/10 text-sm sm:mb-6">
-          <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />
-          <p>
-            Jamaah ditambahkan dengan kode <span className="font-semibold">{j.kode}</span>.
+    <div className="mt-4 flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+      {/* Kiri (laptop) / atas (HP): kartu profil gaya kontak One UI. */}
+      <div className="flex flex-col gap-4 lg:sticky lg:top-6">
+        <Card className="flex flex-col items-center text-center">
+          <span
+            aria-hidden
+            className="flex size-24 items-center justify-center rounded-pill bg-primary-soft text-4xl font-semibold text-primary"
+          >
+            {j.nama_lengkap.charAt(0).toUpperCase()}
+          </span>
+          <h1 className="mt-4 text-2xl font-semibold tracking-tight">{j.nama_lengkap}</h1>
+          <p className="mt-1 text-sm text-muted tabular-nums">
+            {[j.nama_panggilan && `“${j.nama_panggilan}”`, j.kode].filter(Boolean).join(" · ")}
           </p>
-        </Card>
-      )}
-
-      <div className="flex flex-col gap-4 sm:gap-6">
-        <Card>
-          <div className="mb-5 flex flex-wrap items-center gap-2">
-            <Badge nada="utama">{j.kode}</Badge>
+          <div className="mt-3 flex flex-wrap justify-center gap-1.5">
             {j.kategori_jamaah_nama ? (
-              <Badge nada={j.termasuk_generus ? "utama" : "netral"}>
-                {j.kategori_jamaah_nama}
-                {j.termasuk_generus ? " · Generus" : ""}
-              </Badge>
+              <Badge nada={j.termasuk_generus ? "utama" : "netral"}>{j.kategori_jamaah_nama}</Badge>
             ) : (
               <Badge nada="bahaya">Tanpa kategori</Badge>
             )}
-            {!j.aktif && <Badge nada="bahaya">Nonaktif</Badge>}
+            <Badge>{kelompok.nama}</Badge>
+            {j.aktif ? <Badge nada="sukses">Aktif</Badge> : <Badge nada="bahaya">Nonaktif</Badge>}
             {keringananAktif && <Badge>Keringanan</Badge>}
           </div>
-          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {tombolCepat.length > 0 && (
+            <div className={`mt-5 grid w-full gap-2 ${tombolCepat.length === 1 ? "grid-cols-1" : tombolCepat.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
+              {tombolCepat.map(({ href, label, ikon: Ikon }) => (
+                <Link
+                  key={label}
+                  href={href}
+                  className="flex flex-col items-center gap-1.5 rounded-card bg-surface-muted px-1 py-3 text-sm font-medium transition-colors duration-200 ease-oneui hover:bg-border"
+                >
+                  <Ikon className="size-5 text-primary" aria-hidden />
+                  {label}
+                </Link>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        {kehadiran && (
+          <Card>
+            <h2 className="text-lg font-semibold">Kehadiran 3 bulan</h2>
+            <p className="mt-2 text-4xl font-semibold tabular-nums">
+              {Math.round((kehadiran.hadir / kehadiran.total) * 100)}%
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              {kehadiran.hadir} dari {kehadiran.total} pertemuan
+              {kehadiran.terakhir ? ` · terakhir hadir ${tanggalJam(kehadiran.terakhir)}` : " · belum tercatat hadir"}
+            </p>
+          </Card>
+        )}
+
+        {akses.admin.izinGlobal.includes("sistem.kelola") && (
+          <Link href={`/pengaturan/jejak?jamaah=${j.id}&hari=180`} className="px-1 text-sm text-primary">
+            Lihat jejak perubahan data jamaah ini
+          </Link>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-4 sm:gap-6">
+        {baru && (
+          <Card className="flex items-center gap-3 bg-success/10 text-sm">
+            <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />
+            <p>
+              Jamaah ditambahkan dengan kode <span className="font-semibold">{j.kode}</span>.
+            </p>
+          </Card>
+        )}
+
+        {perluDicek.length > 0 && (
+          <Card className="flex items-start gap-3 bg-warning/10">
+            <CircleAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
+            <div className="min-w-0 flex-1 text-sm">
+              <p className="font-semibold">Perlu dicek</p>
+              <ul className="mt-1 list-disc pl-4 text-muted">
+                {perluDicek.map((p) => (
+                  <li key={p.kode}>
+                    <span className="font-medium text-fg">{p.judul}.</span> {p.saran}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {bolehUbah && (
+              <Link href={`/jamaah/${j.id}/ubah`} className="shrink-0 text-sm font-semibold text-warning">
+                Rapikan
+              </Link>
+            )}
+          </Card>
+        )}
+
+        {usulan.length > 0 && <DaftarUsulan usulan={usulan} tampilkanNama={false} />}
+        {perubahan.length > 0 && <DaftarPerubahan perubahan={perubahan} tampilkanNama={false} />}
+
+        <Card>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Data diri</h2>
+            {bolehUbah && (
+              <Link href={`/jamaah/${j.id}/ubah`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+                <Pencil className="size-4" aria-hidden />
+                Ubah
+              </Link>
+            )}
+          </div>
+          <dl className="grid grid-cols-2 gap-4 xl:grid-cols-3">
             <Baris label="Jenis kelamin">{j.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"}</Baris>
             <Baris label="Lahir">
               {j.tempat_lahir && `${j.tempat_lahir}, `}
@@ -362,32 +438,8 @@ async function Detail({
           <p className="mt-5 text-xs text-muted">Terakhir diubah {waktuRelatif(j.updated_at)}.</p>
         </Card>
 
-        {bolehUbah && (
-          <Card>
-            <details className="group">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 marker:hidden">
-                <span>
-                  <span className="block text-lg font-semibold">Ubah data</span>
-                  <span className="block text-sm text-muted">Profil, status sekolah & pernikahan, kelompok</span>
-                </span>
-                <span className="text-sm font-medium text-primary group-open:hidden">Buka</span>
-                <span className="hidden text-sm font-medium text-primary group-open:inline">Tutup</span>
-              </summary>
-              <div className="mt-5">
-                <FormJamaah
-                  aksi={ubahJamaah.bind(null, j.id)}
-                  nilai={j}
-                  kelompok={akses.kelompokUbah}
-                  aturan={aturan}
-                  labelKirim="Simpan perubahan"
-                />
-              </div>
-            </details>
-          </Card>
-        )}
-
         {lihatKeluarga && (
-          <Card>
+          <Card id="keluarga" className="scroll-mt-6">
             <h2 className="text-lg font-semibold">Keluarga</h2>
             {keluarga ? (
               <>
@@ -614,6 +666,6 @@ async function Detail({
           </Card>
         )}
       </div>
-    </>
+    </div>
   );
 }

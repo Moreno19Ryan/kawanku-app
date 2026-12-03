@@ -144,46 +144,124 @@ async function DaftarJamaah({ cari }: { cari: Promise<Cari> }) {
   };
   const adaFilter = Boolean(pemeriksaan || q || kelompok || kategori || status !== "aktif");
 
+  // Ringkasan (jamaah aktif di kelompok yang terlihat; batas tetap RLS).
+  const { data: ringkas } = await supabase
+    .from("jamaah_dengan_kategori")
+    .select("jenis_kelamin, termasuk_generus, kategori_jamaah_id")
+    .in("kelompok_id", kelompokIds)
+    .eq("aktif", true)
+    .returns<{ jenis_kelamin: "L" | "P"; termasuk_generus: boolean; kategori_jamaah_id: string | null }[]>();
+  const semuaAktif = ringkas ?? [];
+  const jumlahAktif = semuaAktif.length;
+  const jumlahLaki = semuaAktif.filter((r) => r.jenis_kelamin === "L").length;
+  const jumlahGenerus = semuaAktif.filter((r) => r.termasuk_generus).length;
+  const caberawit = aturan.find((k) => k.nama.toLowerCase() === "caberawit");
+  const jumlahCaberawit = caberawit ? semuaAktif.filter((r) => r.kategori_jamaah_id === caberawit.id).length : null;
+
+  /** Tautan filter yang mempertahankan pencarian & pilihan lain. */
+  const keFilter = (ubah: Partial<Record<"kategori" | "kelompok" | "status", string>>) => {
+    const u = new URLSearchParams();
+    if (q) u.set("q", q);
+    const k = { kelompok, kategori, status: status === "aktif" ? "" : status, ...ubah };
+    if (k.kelompok) u.set("kelompok", k.kelompok);
+    if (k.kategori) u.set("kategori", k.kategori);
+    if (k.status) u.set("status", k.status);
+    const t = u.toString();
+    return t ? `/jamaah?${t}` : "/jamaah";
+  };
+  const pilihanKategori = [
+    { id: "", nama: "Semua" },
+    ...aturan.filter((k) => !akses.generusSaja || k.termasuk_generus).map((k) => ({ id: k.id, nama: k.nama })),
+    ...(akses.generusSaja ? [] : [{ id: "tanpa", nama: "Tanpa kategori" }]),
+  ];
+  const bolehTambah = akses.kelompokTambah.length > 0;
+  const hanyaLihat = !bolehTambah && akses.kelompokUbah.length === 0;
+
   return (
     <>
-      <PageHeader
-        title="Jamaah"
-        description={
-          akses.generusSaja
-            ? "Jamaah berkategori generus di wilayah tugas."
-            : `Data jamaah ${akses.kelompokLihat.map((k) => k.nama).join(", ")}.`
-        }
-        actions={
-          <>
-            {akses.kelompokKeluargaLihat.length > 0 && (
-              <Link href="/jamaah/keluarga" className={buttonClass("netral")}>
-                <Home className="size-4" aria-hidden />
-                Keluarga
-              </Link>
-            )}
-            {akses.kelompokUbah.length > 0 && (
-              <Link href="/jamaah/kenaikan-kelas" className={buttonClass("netral")}>
-                <GraduationCap className="size-4" aria-hidden />
-                Kenaikan kelas
-              </Link>
-            )}
-            {jumlahPerluDicek > 0 && (
-              <Link href="/jamaah/periksa" className={buttonClass("kedua")}>
-                <CircleAlert className="size-4" aria-hidden />
-                Perlu dicek ({jumlahPerluDicek})
-              </Link>
-            )}
-            {akses.kelompokTambah.length > 0 ? (
-              <Link href="/jamaah/baru" className={buttonClass("utama")}>
-                <Plus className="size-4" aria-hidden />
-                Tambah jamaah
-              </Link>
-            ) : akses.kelompokUbah.length === 0 ? (
+      <header className="flex flex-col gap-4 pt-10 pb-5 lg:flex-row lg:items-end lg:justify-between lg:pt-14 lg:pb-6">
+        <div>
+          <h1 className="text-[2.125rem] leading-tight font-semibold tracking-tight lg:text-4xl">Jamaah</h1>
+          <p className="mt-1.5 text-[0.95rem] text-muted">
+            {akses.generusSaja
+              ? `Jamaah generus di wilayah tugas · ${jumlahAktif} aktif`
+              : `${akses.kelompokLihat.map((k) => k.nama).join(", ")} · ${jumlahAktif} jamaah aktif`}
+          </p>
+        </div>
+        {/* Laptop: aksi di kanan judul. HP: pintasan di bawah judul + tombol Tambah mengambang. */}
+        <div className="hidden flex-wrap items-center gap-2 lg:flex">
+          {akses.kelompokKeluargaLihat.length > 0 && (
+            <Link href="/jamaah/keluarga" className={buttonClass("netral")}>
+              <Home className="size-4" aria-hidden />
+              Keluarga
+            </Link>
+          )}
+          {akses.kelompokUbah.length > 0 && (
+            <Link href="/jamaah/kenaikan-kelas" className={buttonClass("netral")}>
+              <GraduationCap className="size-4" aria-hidden />
+              Kenaikan kelas
+            </Link>
+          )}
+          {bolehTambah ? (
+            <Link href="/jamaah/baru" className={buttonClass("utama")}>
+              <Plus className="size-4" aria-hidden />
+              Tambah jamaah
+            </Link>
+          ) : hanyaLihat ? (
+            <Badge>Hanya lihat</Badge>
+          ) : null}
+        </div>
+        <div className="-mx-gutter flex gap-2 overflow-x-auto px-gutter pb-1 lg:hidden">
+          {jumlahPerluDicek > 0 && (
+            <Link
+              href="/jamaah/periksa"
+              className="flex shrink-0 items-center gap-2 rounded-card bg-warning/10 px-3.5 py-3 text-sm font-semibold text-warning"
+            >
+              <CircleAlert className="size-4" aria-hidden />
+              {jumlahPerluDicek} perlu dicek
+            </Link>
+          )}
+          {akses.kelompokKeluargaLihat.length > 0 && (
+            <Link href="/jamaah/keluarga" className="flex shrink-0 items-center gap-2 rounded-card bg-surface px-3.5 py-3 text-sm font-medium">
+              <Home className="size-4" aria-hidden />
+              Keluarga
+            </Link>
+          )}
+          {akses.kelompokUbah.length > 0 && (
+            <Link
+              href="/jamaah/kenaikan-kelas"
+              className="flex shrink-0 items-center gap-2 rounded-card bg-surface px-3.5 py-3 text-sm font-medium"
+            >
+              <GraduationCap className="size-4" aria-hidden />
+              Kenaikan kelas
+            </Link>
+          )}
+          {hanyaLihat && (
+            <span className="flex shrink-0 items-center">
               <Badge>Hanya lihat</Badge>
-            ) : null}
-          </>
-        }
-      />
+            </span>
+          )}
+        </div>
+      </header>
+
+      <div className="mb-4 hidden gap-3 lg:grid lg:grid-cols-4">
+        <Ringkasan label="Aktif" nilai={jumlahAktif} keterangan={`Laki-laki ${jumlahLaki} · Perempuan ${jumlahAktif - jumlahLaki}`} />
+        <Ringkasan
+          label="Generus"
+          nilai={jumlahGenerus}
+          keterangan={jumlahAktif ? `${Math.round((jumlahGenerus / jumlahAktif) * 100)}% dari jamaah aktif` : undefined}
+        />
+        {jumlahCaberawit !== null && caberawit && (
+          <Ringkasan label="Caberawit" nilai={jumlahCaberawit} href={keFilter({ kategori: caberawit.id })} />
+        )}
+        <Ringkasan
+          label="Perlu dicek"
+          nilai={jumlahPerluDicek}
+          keterangan={jumlahPerluDicek ? "Klik untuk merapikan" : "Alhamdulillah, data rapi"}
+          href={jumlahPerluDicek ? "/jamaah/periksa" : undefined}
+          peringatan={jumlahPerluDicek > 0}
+        />
+      </div>
 
       {pemeriksaan ? (
         <div className="mb-4 flex items-start gap-3 rounded-card bg-warning/10 p-4 sm:p-5">
@@ -204,47 +282,57 @@ async function DaftarJamaah({ cari }: { cari: Promise<Cari> }) {
           </Link>
         </div>
       ) : (
-      <FormOtomatis className="mb-4 flex flex-col gap-3 rounded-card bg-surface p-4 sm:p-5">
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input
-            name="q"
-            type="search"
-            defaultValue={q}
-            placeholder="Cari nama, panggilan, atau kode KW-…"
-            aria-label="Cari jamaah"
-            className={`${INPUT_CLASS} w-full pl-11`}
-          />
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          {akses.kelompokLihat.length > 1 && (
-            <select name="kelompok" defaultValue={kelompok} aria-label="Kelompok" className={`${INPUT_CLASS} w-full sm:flex-1`}>
-              <option value="">Semua kelompok</option>
-              {akses.kelompokLihat.map((k) => (
-                <option key={k.id} value={k.id}>
+        <div className="mb-4 flex flex-col gap-3 lg:rounded-card lg:bg-surface lg:p-5">
+          <FormOtomatis className="flex flex-wrap gap-3">
+            {/* Pilihan kategori lewat chip di bawah; nilainya ikut terkirim saat mencari. */}
+            {kategori && <input type="hidden" name="kategori" value={kategori} />}
+            <div className="relative min-w-48 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" aria-hidden />
+              <input
+                name="q"
+                type="search"
+                defaultValue={q}
+                placeholder="Cari nama, panggilan, atau kode KW-…"
+                aria-label="Cari jamaah"
+                className={`${INPUT_CLASS} w-full rounded-pill bg-surface pl-11 lg:bg-surface-muted`}
+              />
+            </div>
+            <div className="flex gap-3 sm:contents">
+              {akses.kelompokLihat.length > 1 && (
+                <select name="kelompok" defaultValue={kelompok} aria-label="Kelompok" className={`${INPUT_CLASS} w-36 sm:w-44`}>
+                  <option value="">Semua kelompok</option>
+                  {akses.kelompokLihat.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      {k.nama}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <select name="status" defaultValue={status} aria-label="Status" className={`${INPUT_CLASS} w-28 sm:w-36`}>
+                <option value="aktif">Aktif</option>
+                <option value="nonaktif">Nonaktif</option>
+                <option value="semua">Semua status</option>
+              </select>
+            </div>
+          </FormOtomatis>
+          <nav aria-label="Kategori" className="-mx-gutter flex gap-2 overflow-x-auto px-gutter pb-1 lg:mx-0 lg:flex-wrap lg:px-0 lg:pb-0">
+            {pilihanKategori.map((k) => {
+              const pilih = kategori === k.id;
+              return (
+                <Link
+                  key={k.id || "semua"}
+                  href={keFilter({ kategori: k.id })}
+                  aria-current={pilih ? "true" : undefined}
+                  className={`flex h-9 shrink-0 items-center rounded-pill px-3.5 text-sm transition-colors duration-200 ease-oneui ${
+                    pilih ? "bg-primary font-semibold text-primary-fg" : "bg-surface text-fg ring-1 ring-border hover:bg-surface-muted"
+                  }`}
+                >
                   {k.nama}
-                </option>
-              ))}
-            </select>
-          )}
-          <select name="kategori" defaultValue={kategori} aria-label="Kategori" className={`${INPUT_CLASS} w-full sm:flex-1`}>
-            <option value="">Semua kategori</option>
-            {aturan
-              .filter((k) => !akses.generusSaja || k.termasuk_generus)
-              .map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.nama}
-                </option>
-              ))}
-            {!akses.generusSaja && <option value="tanpa">Tanpa kategori</option>}
-          </select>
-          <select name="status" defaultValue={status} aria-label="Status" className={`${INPUT_CLASS} w-full sm:w-44`}>
-            <option value="aktif">Aktif</option>
-            <option value="nonaktif">Nonaktif</option>
-            <option value="semua">Semua status</option>
-          </select>
+                </Link>
+              );
+            })}
+          </nav>
         </div>
-      </FormOtomatis>
       )}
 
       <div className="mb-3 flex items-center justify-between gap-3 px-1 text-sm text-muted">
@@ -270,55 +358,64 @@ async function DaftarJamaah({ cari }: { cari: Promise<Cari> }) {
               : "Belum ada data jamaah yang bisa ditampilkan."}
         </Card>
       ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-card bg-surface">
-          {jamaah.map((j) => (
-            <li key={j.id}>
-              <Link
-                href={`/jamaah/${j.id}`}
-                className="flex items-center gap-4 px-5 py-4 transition-colors duration-200 ease-oneui hover:bg-surface-muted"
-              >
-                <span
-                  aria-hidden
-                  className="flex size-10 shrink-0 items-center justify-center rounded-pill bg-primary-soft text-sm font-semibold text-primary"
+        <ul className="overflow-hidden rounded-card bg-surface">
+          {jamaah.map((j, i) => {
+            // Urut nama: kelompokkan per huruf awal seperti daftar kontak.
+            const huruf = j.nama_lengkap.charAt(0).toUpperCase();
+            const hurufBaru = !pemeriksaan && huruf !== jamaah[i - 1]?.nama_lengkap.charAt(0).toUpperCase();
+            const kategoriBadge = j.kategori_jamaah_nama ? (
+              <Badge nada={j.termasuk_generus ? "utama" : "netral"}>{j.kategori_jamaah_nama}</Badge>
+            ) : (
+              <Badge nada="bahaya">Tanpa kategori</Badge>
+            );
+            return (
+              <li key={j.id} className={i > 0 ? "border-t border-border" : ""}>
+                {hurufBaru && (
+                  <p aria-hidden className="px-5 pt-3 pb-1 text-sm font-semibold text-primary">
+                    {huruf}
+                  </p>
+                )}
+                <Link
+                  href={`/jamaah/${j.id}`}
+                  className="flex items-center gap-4 px-5 py-3 transition-colors duration-200 ease-oneui hover:bg-surface-muted lg:grid lg:grid-cols-[2.5rem_minmax(0,1.6fr)_minmax(0,1fr)_10rem_7rem_1.25rem]"
                 >
-                  {j.nama_lengkap.charAt(0).toUpperCase()}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-medium">{j.nama_lengkap}</span>
-                    {j.nama_panggilan && <span className="text-sm text-muted">({j.nama_panggilan})</span>}
-                    <span className="sm:hidden">
-                      {j.kategori_jamaah_nama ? (
-                        <Badge nada={j.termasuk_generus ? "utama" : "netral"}>{j.kategori_jamaah_nama}</Badge>
-                      ) : (
-                        <Badge nada="bahaya">Tanpa kategori</Badge>
-                      )}
-                    </span>
-                    {!j.aktif && <Badge nada="bahaya">Nonaktif</Badge>}
-                    {keringanan.has(j.id) && <Badge>Keringanan</Badge>}
+                  <span
+                    aria-hidden
+                    className="flex size-10 shrink-0 items-center justify-center rounded-pill bg-primary-soft text-sm font-semibold text-primary"
+                  >
+                    {huruf}
                   </span>
-                  <span className="mt-0.5 block truncate text-sm text-muted">
-                    {[
-                      j.kode,
-                      j.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan",
-                      j.usia !== null ? `${j.usia} th` : null,
-                      akses.kelompokLihat.length > 1 ? namaKelompok.get(j.kelompok_id) : null,
-                    ]
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-semibold">{j.nama_lengkap}</span>
+                      {periksa?.perJamaah.has(j.id) && (
+                        <span title="Perlu dicek" className="size-2 rounded-pill bg-warning" aria-label="Perlu dicek" />
+                      )}
+                      {!j.aktif && <Badge nada="bahaya">Nonaktif</Badge>}
+                    </span>
+                    <span className="mt-0.5 block truncate text-sm text-muted">
+                      <span className="lg:hidden">
+                        {[j.kategori_jamaah_nama ?? "Tanpa kategori", j.usia !== null ? `${j.usia} th` : null, akses.kelompokLihat.length > 1 ? namaKelompok.get(j.kelompok_id) : null]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                      <span className="hidden lg:inline">
+                        {[j.nama_panggilan, j.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="hidden truncate text-sm text-muted tabular-nums lg:block">
+                    {[j.kode, j.usia !== null ? `${j.usia} th` : null, akses.kelompokLihat.length > 1 ? namaKelompok.get(j.kelompok_id) : null]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
-                </span>
-                <span className="hidden shrink-0 sm:block">
-                  {j.kategori_jamaah_nama ? (
-                    <Badge nada={j.termasuk_generus ? "utama" : "netral"}>{j.kategori_jamaah_nama}</Badge>
-                  ) : (
-                    <Badge nada="bahaya">Tanpa kategori</Badge>
-                  )}
-                </span>
-                <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
-              </Link>
-            </li>
-          ))}
+                  <span className="hidden lg:block">{kategoriBadge}</span>
+                  <span className="hidden lg:block">{keringanan.has(j.id) && <Badge>Keringanan</Badge>}</span>
+                  <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -338,6 +435,47 @@ async function DaftarJamaah({ cari }: { cari: Promise<Cari> }) {
           )}
         </nav>
       )}
+
+      {bolehTambah && (
+        <Link
+          href="/jamaah/baru"
+          className="fixed right-4 bottom-[calc(var(--spacing-bottomnav)+env(safe-area-inset-bottom)+1rem)] z-10 flex h-14 items-center gap-2 rounded-pill bg-primary px-5 font-semibold text-primary-fg shadow-[0_8px_24px_rgb(2_110_154/0.35)] lg:hidden"
+        >
+          <Plus className="size-5" aria-hidden />
+          Tambah
+        </Link>
+      )}
     </>
+  );
+}
+
+/** Kartu angka ringkasan di atas daftar (laptop). */
+function Ringkasan({
+  label,
+  nilai,
+  keterangan,
+  href,
+  peringatan = false,
+}: {
+  label: string;
+  nilai: number;
+  keterangan?: string;
+  href?: string;
+  peringatan?: boolean;
+}) {
+  const isi = (
+    <>
+      <span className="block text-sm text-muted">{label}</span>
+      <span className={`mt-1 block text-3xl font-semibold tabular-nums ${peringatan ? "text-warning" : ""}`}>{nilai}</span>
+      {keterangan && <span className="mt-0.5 block text-xs text-muted">{keterangan}</span>}
+    </>
+  );
+  const kelas = `rounded-card px-5 py-4 ${peringatan ? "bg-warning/10" : "bg-surface"}`;
+  return href ? (
+    <Link href={href} className={`${kelas} transition-colors duration-200 ease-oneui hover:bg-surface-muted`}>
+      {isi}
+    </Link>
+  ) : (
+    <div className={kelas}>{isi}</div>
   );
 }
