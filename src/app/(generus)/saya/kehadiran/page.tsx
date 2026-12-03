@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { wajibGenerus } from "@/lib/generus/akun";
 import { getKehadiranSaya } from "@/lib/generus/data";
 import { bulanWib, labelKehadiran, ringkasKehadiran, type CatatanKehadiran } from "@/lib/generus/kehadiran";
-import { tanggalJam } from "@/lib/waktu";
+import { jamDetik, tanggalJam } from "@/lib/waktu";
 import { Memuat } from "@/components/ui/memuat";
 
 export const metadata: Metadata = {
@@ -72,6 +72,11 @@ async function Kehadiran() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{c.nama}</span>
                         <span className="block text-sm text-muted">{tanggalJam(c.mulai)}</span>
+                        {c.status === "hadir" && c.dicatat_at && c.jalur !== "manual" && (
+                          <span className="block text-xs text-muted tabular-nums">
+                            Tercatat pukul {jamDetik(c.dicatat_at)} WIB
+                          </span>
+                        )}
                       </span>
                       <Badge nada={l.nada}>{l.label}</Badge>
                     </li>

@@ -182,6 +182,10 @@ select uji.cek('Generus: riwayat berisi sesi peserta yang sudah dimulai (5 sesi)
   (select array_agg(nama || '=' || status order by mulai) from public.kehadiran_saya())
   = array['K1 hadir=hadir', 'K1 alpa=alpa', 'Desa izin=izin', 'Generus K1=hadir', 'K1 jalan=berjalan']);
 select uji.cek('Generus: alasan izin ikut', (select alasan_izin = 'kuliah' from public.kehadiran_saya() where nama = 'Desa izin'));
+select uji.cek('Generus: jam tercatat & jalur ikut untuk yang sudah dicatat',
+  (select dicatat_at is not null and jalur is not null from public.kehadiran_saya() where nama = 'K1 hadir'));
+select uji.cek('Generus: alpa tanpa jam tercatat',
+  (select dicatat_at is null from public.kehadiran_saya() where nama = 'K1 alpa'));
 select uji.cek('Generus: batas jumlah dihormati', (select count(*) from public.kehadiran_saya(2)) = 2);
 
 select uji.sebagai('00000000-0000-0000-0000-0000000000b1');

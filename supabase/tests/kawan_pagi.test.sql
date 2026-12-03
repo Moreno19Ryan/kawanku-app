@@ -118,9 +118,13 @@ select uji.cek('Kalender: pertemuan dibatalkan tetap satu baris berstatus dibata
    where kegiatan_id = '00000000-0000-0000-0000-0000000000c4'));
 
 -- Pengajuan izin menunggu: generus K1 untuk pengajian K1 hari ini.
+-- "Hari ini" di tes ini tanggal tetap (2026-11-02), jadi pemeriksaan jangkauan
+-- tanggal pengajuan (dari now()) dimatikan sementara untuk baris uji ini.
+alter table public.pengajuan_izin disable trigger atur_pengajuan;
 insert into public.pengajuan_izin (jamaah_id, kegiatan_id, kelompok_id, tanggal, jenis, alasan_izin, keterangan)
 values ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000c1', uji.kel(1),
         '2026-11-02', 'izin', 'sekolah', 'Ujian');
+alter table public.pengajuan_izin enable trigger atur_pengajuan;
 
 select uji.sebagai('00000000-0000-0000-0000-0000000000a2');
 create temp table r_k1 as select private.ringkasan_hari((select t from jam)) as r;

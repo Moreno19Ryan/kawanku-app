@@ -12,6 +12,9 @@ export type CatatanKehadiran = {
   mulai: string;
   status: StatusKehadiran;
   alasan_izin: string | null;
+  /** Jam tercatat di server (null bila belum/tidak tercatat). */
+  dicatat_at?: string | null;
+  jalur?: "kartu" | "manual" | "layar" | null;
 };
 
 export type Lencana = {
