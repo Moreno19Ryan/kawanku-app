@@ -95,9 +95,22 @@ Mulai dari halaman masuk (`/masuk` & `/login`).
   ini, jadwal 7 hari (bertumpuk, lebar penuh); kanan pintasan,
   pengumuman, kehadiran terakhir, rapor, asisten, notifikasi. Di HP urutan
   diatur `order-*` dengan pembungkus `contents`.
-- Jadwal: daftar + kartu samping ringkasan 30 hari & saklar notifikasi.
-  Formulir (profil, alamat, izin, scan, hasil absen) dibatasi
-  `lg:max-w-2xl` supaya tidak terlalu lebar.
+- Halaman utama area jamaah (A6, mockup Z5–Z11) memakai judul besar
+  seperti admin:
+  - Jadwal: chip Semua / Khusus generus / Sudah izin; tombol **Scan** di
+    pertemuan yang absensinya sedang terbuka, lencana izin
+    (diajukan/disetujui), selain itu tombol Izin; kolom kanan ringkasan
+    30 hari & saklar notifikasi.
+  - Scan: jam server di judul; laptop kamera besar di kiri, pertemuan
+    sekarang/berikutnya & cara absen di kanan; HP info pertemuan di atas
+    kamera.
+  - Kehadiran: kiri (menempel) kartu kehadiran + persen per bulan; kanan
+    kartu per bulan dengan jam tercatat & tautan Rapor.
+  - Profil: kiri kartu kepala (inisial, kategori · kelompok · username,
+    kelengkapan data) + grup Akun (Alamat, Ganti PIN, Lapor, Keluar) +
+    notifikasi; kanan formulir Data diri & Lapor data. Baris Akun menjadi
+    sub-halaman pada tahap sub-halaman.
+  Formulir lain (alamat, izin, hasil absen) dibatasi `lg:max-w-2xl`.
 
 ## Jam server realtime (A1c)
 
