@@ -210,7 +210,8 @@ Catatan Next.js 16: file `middleware.ts` sudah diganti namanya menjadi
   bersasaran (`pengumuman.sasaran` admin/generus/semua + `kelompok_id`;
   pengurus kegiatan menulis di `/kegiatan/pengumuman`), jadwal 30 hari di
   `/saya/jadwal`, menu bawah `NavGenerus` (HP) / menu samping `MenuSampingGenerus` + `AkunGenerus` (laptop). QR layar jalur 2 di
-  `/layar/[id]` (RPC `token_layar` / `absen_layar`).
+  `/layar/[id]` (RPC `token_layar` / `absen_layar`); layar ini menyesuaikan peserta: campuran jamaah + generus →
+  QR + kolom scan kartu (`ScanLayar`) dalam satu layar.
 - Kegiatan (`/kegiatan`, `docs/kegiatan.md`): saklar fitur `kegiatan`, izin
   `kegiatan.lihat`/`kegiatan.kelola` (`getAksesKegiatan`). Kalender rutin
   dihitung dari `kegiatan_jadwal` (`src/lib/kegiatan/jadwal.ts`, murni);
