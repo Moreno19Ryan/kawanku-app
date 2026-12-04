@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CircleCheck, Lock, RotateCw, Send, WifiOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, CircleCheck, Lock, RotateCw, Send, UserPlus, WifiOff } from "lucide-react";
 import { DESA_BOARDING, DESA_LAINNYA, PILIHAN_DESA, kelompokDesa } from "@/config/wilayah-bekasi-timur";
 import { buttonClass } from "@/components/ui/button";
 import { INPUT_CLASS } from "@/components/ui/input";
@@ -48,7 +48,8 @@ function hapus(key: string) {
  * Form multi-langkah kuesioner Usia Mandiri: Pembuka → A → B → C → D →
  * Terima kasih. Progres disimpan sementara di localStorage (hilang setelah
  * terkirim); setelah terkirim perangkat ini ditandai "sudah mengisi"
- * (penanda ringan, bukan pengaman). Validasi sama dengan server
+ * (penanda ringan, bukan pengaman), dengan tombol "Isi lagi untuk teman"
+ * supaya satu HP bisa dipakai bergantian. Validasi sama dengan server
  * (galatLangkah), server tetap memeriksa ulang.
  */
 export function FormUsiaMandiri({ slug }: { slug: string }) {
@@ -68,15 +69,15 @@ export function FormUsiaMandiri({ slug }: { slug: string }) {
   // Pulihkan dari perangkat setelah hidrasi (server tidak tahu isi localStorage).
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect -- sinkronisasi sekali dari localStorage setelah mount */
-    if (baca<string>(KEY_SELESAI)) {
+    // Draf didahulukan: HP dipakai bergantian, jadi orang yang sedang mengisi
+    // (draf ada) tidak boleh tertahan penanda "sudah mengisi" milik orang sebelumnya.
+    const d = baca<Draf>(KEY_DRAF);
+    if (d && typeof d === "object" && d.jawaban && typeof d.jawaban === "object") {
+      setJawaban(d.jawaban);
+      setLangkah(Math.min(Math.max(Number(d.langkah) || 0, 0), JUMLAH_BAGIAN));
+      setMulaiAt(typeof d.mulaiAt === "number" ? d.mulaiAt : null);
+    } else if (baca<string>(KEY_SELESAI)) {
       setStatus("sudah");
-    } else {
-      const d = baca<Draf>(KEY_DRAF);
-      if (d && typeof d === "object" && d.jawaban && typeof d.jawaban === "object") {
-        setJawaban(d.jawaban);
-        setLangkah(Math.min(Math.max(Number(d.langkah) || 0, 0), JUMLAH_BAGIAN));
-        setMulaiAt(typeof d.mulaiAt === "number" ? d.mulaiAt : null);
-      }
     }
     setSiap(true);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -100,6 +101,23 @@ export function FormUsiaMandiri({ slug }: { slug: string }) {
     setLangkah(ke);
     setGalatKirim("");
     if (status === "gagal") setStatus("isi");
+    requestAnimationFrame(() => atas.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  /**
+   * Isi lagi untuk orang lain di perangkat yang sama (teman yang tidak
+   * membawa HP). Semua jawaban sebelumnya dikosongkan, jadi orang berikutnya
+   * mulai dari nol dan tidak melihat isian orang sebelumnya.
+   */
+  function isiLagi() {
+    hapus(KEY_DRAF);
+    hapus(KEY_SELESAI);
+    setJawaban({});
+    setMulaiAt(null);
+    setJenisKelaminTerkirim(null);
+    setGalatKirim("");
+    setStatus("isi");
+    setLangkah(0);
     requestAnimationFrame(() => atas.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
@@ -151,6 +169,14 @@ export function FormUsiaMandiri({ slug }: { slug: string }) {
         ) : (
           <h2 className="mt-4 text-xl font-semibold">Kamu sudah mengisi, terima kasih 🙏</h2>
         )}
+        <div className="mt-6 border-t border-border pt-5">
+          <p className="text-sm text-muted">Ada teman yang tidak membawa HP? Perangkat ini bisa dipakai bergantian.</p>
+          <button type="button" onClick={isiLagi} className={buttonClass("kedua", "mt-3 h-12 w-full text-base")}>
+            <UserPlus className="size-5" aria-hidden />
+            Isi lagi untuk teman
+          </button>
+          <p className="mt-2 text-xs text-muted">Jawaban sebelumnya tidak akan terlihat.</p>
+        </div>
       </div>
     );
   }
