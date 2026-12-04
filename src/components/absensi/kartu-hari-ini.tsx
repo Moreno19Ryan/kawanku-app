@@ -116,7 +116,7 @@ export async function KartuHariIni({ className = "" }: { className?: string }) {
               // buttonClass memakai inline-flex, jadi sembunyikan lewat pembungkus.
               <div className="hidden lg:block">
                 <Link href={`/layar/${utama.sesiId}`} target="_blank" className={buttonClass("kedua", "w-full")}>
-                  Tampilkan QR layar
+                  Buka layar absensi
                 </Link>
               </div>
             )}

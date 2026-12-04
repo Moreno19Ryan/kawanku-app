@@ -106,7 +106,7 @@ export async function HariIniAbsensi({
                   className="inline-flex h-11 items-center gap-2 rounded-pill bg-white/18 px-4 text-sm font-semibold transition-colors duration-200 ease-oneui hover:bg-white/25"
                 >
                   <QrCode className="size-4" aria-hidden />
-                  QR layar
+                  Layar absensi
                 </Link>
               )}
               <Link
