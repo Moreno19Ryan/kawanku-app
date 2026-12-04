@@ -52,10 +52,10 @@ dengan teliti sebelum dipakai banyak orang:
 | A1 ✓ | **Beranda pengembang** (selesai, PR #86) | Panel sambutan berisi keadaan sistem ("Alhamdulillah, semua sistem normal" / "Ada 2 galat baru"); pintasan khusus pengembang (Panel pengembang, Bantuan akun, Jejak aktivitas, Salin laporan masalah); Perlu perhatian: galat baru, tugas otomatis bermasalah, cadangan terlambat. |
 | A1b ✓ | **Area jamaah versi laptop** | Kerangka area jamaah (generus) untuk laptop/PC: menu samping seperti admin, Beranda dua kolom; halaman jamaah lain ikut melebar dengan rapi. Mockup dulu. |
 | A1c ✓ | **Jam & tanggal realtime (WIB, mengikuti jam server)** (usul Reno) | Di Beranda admin & jamaah, QR layar (besar), halaman sesi absensi, pemindai QR; hasil absen menyebut "Tercatat pukul … WIB" dari waktu database. Jam HP tidak dipakai supaya tidak bisa disalahgunakan. |
-| A2 | **Pengaturan & Panel pengembang** | Halaman kerja pertama dengan pola baru: judul besar, kartu per bagian, aksi utama satu per layar, nyaman di HP. |
+| A2 | **Pengaturan & Panel pengembang** (halaman utama ✓) | Halaman kerja pertama dengan pola baru: judul besar, kartu per bagian, aksi utama satu per layar, nyaman di HP. |
 | A3 | **Jamaah** (daftar, detail, tambah/ubah, keluarga, Perlu dicek, kenaikan kelas) | Didahulukan sebelum A2 (Reno, 3 Des 2026) dan menjadi pola halaman kerja pertama. Tahap 1 ✓: daftar, detail, tambah/ubah. Tahap 2: keluarga, Perlu dicek, kenaikan kelas. |
 | A4 | **Absensi** (sesi, scan, rekap, laporan, izin, kartu, akun) | Tahap 1 ✓: halaman utama & sesi. Tahap 2 (sub-halaman): rekap, laporan, izin, kartu, akun. |
-| A5 | **Kegiatan** (kalender, pertemuan, kelola, pengajar, pengumuman) | Pola halaman kerja yang sama. |
+| A5 | **Kegiatan** (kalender, pertemuan, kelola, pengajar, pengumuman; halaman utama ✓) | Pola halaman kerja yang sama. |
 | A6 | **Area jamaah lain** (Jadwal, Kehadiran, Rapor, Profil, Alamat, Izin, Scan, PIN) | Dibangun untuk semua kategori jamaah (bukan khusus generus), siap dipakai Tahap B. Tahap 1 ✓: halaman utama Jadwal, Scan, Kehadiran, Profil. Tahap 2 (sub-halaman): Rapor, Alamat, Izin, PIN, baris Profil. |
 
 Langkah tiap tahap A: mockup HP & laptop (terang/gelap) → persetujuan Reno →
