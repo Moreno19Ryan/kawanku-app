@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { BellRing, CalendarDays, ChartColumn, ClipboardCheck, QrCode, Users } from "lucide-react";
 import { LogoPutih, PolaK } from "@/components/brand/hiasan-sambutan";
 import { LogoDesa } from "@/components/brand/logo-desa";
+import { TombolKuesioner } from "@/components/kuesioner/tombol-kuesioner";
 import { TombolTema } from "@/components/tema/tombol-tema";
 import { PanelBantuan } from "./panel-bantuan";
 import { SalamWaktu } from "./salam-waktu";
@@ -80,6 +81,12 @@ export function HalamanMasuk({ jenis, children }: { jenis: JenisMasuk; children:
           </div>
           <div className="mt-4 flex justify-center">
             <PanelBantuan jenis={jenis} />
+          </div>
+          {/* Kuesioner event publik (tanpa login); hanya tampil selama eventnya dibuka. */}
+          <div className="mt-4 empty:hidden">
+            <Suspense fallback={null}>
+              <TombolKuesioner />
+            </Suspense>
           </div>
         </div>
 

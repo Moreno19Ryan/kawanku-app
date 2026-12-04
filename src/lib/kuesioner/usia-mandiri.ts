@@ -1,0 +1,373 @@
+/**
+ * Kuesioner Usia Mandiri (tindak lanjut FGD Penerobosan Muda-Mudi Pusat,
+ * sharing session Bekasi Timur 6 Des 2026). Satu sumber untuk:
+ *   - form multi-langkah di /kuesioner/usia-mandiri (klien),
+ *   - validasi kiriman di route handler (server),
+ *   - rekap pengembang di /dev/event/[slug].
+ *
+ * Murni (tanpa I/O), jadi aman dipakai di klien maupun server. Teks
+ * pertanyaan mengikuti naskah dari Reno apa adanya; key jawaban snake_case.
+ */
+import { DESA_BOARDING, DESA_LAINNYA, PILIHAN_DESA, kelompokDesa } from "@/config/wilayah-bekasi-timur";
+
+export const SLUG_USIA_MANDIRI = "kuesioner-usia-mandiri-2026-12";
+export const VERSI_KUESIONER = 1;
+/** Kiriman yang selesai lebih cepat dari ini dianggap tidak wajar (bot). */
+export const MINIMAL_DETIK_PENGISIAN = 40;
+
+export type Opsi = { nilai: string; label: string };
+const opsi = (...label: string[]): Opsi[] => label.map((l) => ({ nilai: l, label: l }));
+
+export type Pertanyaan =
+  | { jenis: "teks"; key: string; no: string; label: string; wajib: boolean; min?: number; max: number; panjang?: boolean; placeholder?: string }
+  | { jenis: "pilihan"; key: string; no: string; label: string; opsi: Opsi[] }
+  | {
+      jenis: "banyak";
+      key: string;
+      no: string;
+      label: string;
+      petunjuk: string;
+      opsi: Opsi[];
+      min: number;
+      max: number;
+      /** Opsi yang tidak boleh digabung dengan opsi lain. */
+      eksklusif?: string;
+      /** Opsi "Lainnya" yang membuka isian teks `${key}_lainnya`. */
+      lainnya?: string;
+    }
+  | { jenis: "skala"; key: string; no: string; label: string; kiri: string; kanan: string }
+  | { jenis: "matriks"; key: string; no: string; label: string; petunjuk: string; baris: Opsi[] }
+  | { jenis: "wilayah"; no: string };
+
+export type Langkah = {
+  id: "A" | "B" | "C" | "D";
+  judul: string;
+  banner?: string;
+  pertanyaan: Pertanyaan[];
+};
+
+export const LAINNYA = "Lainnya";
+export const TIDAK_ADA_KENDALA = "Tidak ada kendala berarti";
+
+export const PEMBUKA = {
+  judul: "Kuesioner Usia Mandiri",
+  sub: "Tindak lanjut FGD Penerobosan Muda-Mudi · Bekasi Timur",
+  isi: "Jawabanmu membantu pengurus menyusun pengajian dan program yang benar-benar pas buat usia mandiri. Butuh sekitar 5 menit. Jawabanmu dijaga kerahasiaannya: hanya dibaca tim evaluasi dan tidak ditampilkan ke publik.",
+  tombol: "Mulai",
+};
+
+export const LANGKAH: Langkah[] = [
+  {
+    id: "A",
+    judul: "Profil singkat",
+    pertanyaan: [
+      { jenis: "teks", key: "nama", no: "0", label: "Nama lengkap", wajib: true, min: 2, max: 60, placeholder: "Nama lengkap" },
+      { jenis: "wilayah", no: "1–2" },
+      { jenis: "pilihan", key: "usia", no: "3", label: "Rentang usia", opsi: opsi("18–20", "21–24", "25–29", "30+") },
+      { jenis: "pilihan", key: "jenis_kelamin", no: "4", label: "Jenis kelamin", opsi: opsi("Laki-laki", "Perempuan") },
+      {
+        jenis: "pilihan",
+        key: "kegiatan",
+        no: "5",
+        label: "Kegiatan utama saat ini",
+        opsi: opsi("Kerja shift", "Kerja non-shift", "Kuliah", "Kuliah sambil kerja", "Belum bekerja"),
+      },
+    ],
+  },
+  {
+    id: "B",
+    judul: "Kehadiran pengajian",
+    pertanyaan: [
+      {
+        jenis: "pilihan",
+        key: "frekuensi_hadir",
+        no: "6",
+        label: "Seberapa sering kamu hadir pengajian kelompok dalam 3 bulan terakhir?",
+        opsi: opsi("Hampir selalu", "Sering", "Kadang-kadang", "Jarang", "Hampir tidak pernah"),
+      },
+      {
+        jenis: "banyak",
+        key: "kendala_hadir",
+        no: "7",
+        label: "Apa kendala terbesarmu untuk hadir?",
+        petunjuk: "Pilih maksimal 3",
+        min: 1,
+        max: 3,
+        lainnya: LAINNYA,
+        opsi: opsi(
+          "Bentrok jam kerja/shift/kuliah",
+          "Tidak ada teman sebaya/merasa minder",
+          "Pengajian terasa monoton",
+          "Jarak/kendaraan/ongkos",
+          "Rasa malas/capek",
+          "Info jadwal mendadak",
+          "Kurang dukungan orang tua",
+          LAINNYA,
+        ),
+      },
+      {
+        jenis: "banyak",
+        key: "waktu_memungkinkan",
+        no: "8",
+        label: "Kapan waktu yang paling memungkinkan buatmu?",
+        petunjuk: "Boleh pilih lebih dari satu",
+        min: 1,
+        max: 5,
+        opsi: opsi("Malam hari kerja", "Sabtu malam", "Minggu pagi", "Minggu sore", "Daring/online"),
+      },
+      {
+        jenis: "banyak",
+        key: "format_diminati",
+        no: "9",
+        label: "Format apa yang paling bikin kamu mau datang?",
+        petunjuk: "Pilih tepat 3",
+        min: 3,
+        max: 3,
+        opsi: opsi(
+          "Sharing/diskusi interaktif",
+          "Kegiatan outdoor/rihlah",
+          "Materi karier, finansial & keluarga",
+          "Olahraga/komunitas hobi",
+          "Kelas terpisah dari pelajar",
+          "Kajian rutin yang mendalam",
+        ),
+      },
+      {
+        jenis: "matriks",
+        key: "penilaian_pengajian",
+        no: "10",
+        label: "Nilai pengajian kelompokmu saat ini",
+        petunjuk: "1 = sangat kurang, 5 = sangat baik",
+        baris: [
+          { nilai: "materi_relevan", label: "Materi relevan dengan kehidupanku" },
+          { nilai: "suasana_akrab", label: "Suasananya akrab dan nyaman" },
+          { nilai: "info_jelas", label: "Info jadwal jelas dan jauh-jauh hari" },
+          { nilai: "tepat_waktu", label: "Mulai dan selesai tepat waktu" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "C",
+    judul: "Kesiapan menikah",
+    banner: "Bagian ini sifatnya pribadi. Jawab sejujurnya ya, jawabanmu hanya dibaca tim evaluasi.",
+    pertanyaan: [
+      { jenis: "skala", key: "kesiapan_diri", no: "11", label: "Seberapa siap kamu merasa untuk menikah?", kiri: "Belum siap", kanan: "Sangat siap" },
+      {
+        jenis: "pilihan",
+        key: "target_menikah",
+        no: "11b",
+        label: "Kapan target menikahmu?",
+        opsi: opsi("Dalam 1 tahun ke depan", "1–2 tahun lagi", "3–5 tahun lagi", "Lebih dari 5 tahun", "Belum punya target"),
+      },
+      {
+        jenis: "banyak",
+        key: "tantangan_menikah",
+        no: "12",
+        label: "Tantangan terbesar yang kamu rasakan",
+        petunjuk: "Pilih 1–3",
+        min: 1,
+        max: 3,
+        eksklusif: TIDAK_ADA_KENDALA,
+        lainnya: LAINNYA,
+        opsi: opsi(
+          "Kesiapan finansial",
+          "Kesiapan mental",
+          "Lingkup pergaulan/kenalan sempit",
+          "Kriteria (diri sendiri/orang tua)",
+          "Restu orang tua",
+          "Merasa ditekan/terburu-buru",
+          TIDAK_ADA_KENDALA,
+          LAINNYA,
+        ),
+      },
+      {
+        jenis: "banyak",
+        key: "dukungan_dibutuhkan",
+        no: "13",
+        label: "Dukungan apa yang paling kamu butuhkan?",
+        petunjuk: "Pilih 1–3",
+        min: 1,
+        max: 3,
+        opsi: opsi(
+          "Konseling privat pranikah",
+          "Pembekalan finansial & karier",
+          "Info lowongan kerja",
+          "Acara keakraban yang natural",
+          "Mediasi komunikasi dengan orang tua",
+          "Kelas pembekalan pranikah",
+        ),
+      },
+      {
+        jenis: "pilihan",
+        key: "kenyamanan_unik_pnkb",
+        no: "14",
+        label: "Seberapa nyaman kamu dengan acara UNIK dan pendekatan Tim PNKB saat ini?",
+        opsi: opsi("Sangat nyaman", "Nyaman", "Biasa saja", "Kurang nyaman", "Tidak nyaman", "Belum pernah ikut"),
+      },
+    ],
+  },
+  {
+    id: "D",
+    judul: "Peran & suara",
+    pertanyaan: [
+      {
+        jenis: "pilihan",
+        key: "kesediaan_terlibat",
+        no: "15",
+        label: "Mau ikut terlibat membuat kegiatan muda-mudi lebih baik?",
+        opsi: opsi("Mau jadi panitia", "Mau menyumbang ide", "Belum dulu"),
+      },
+      {
+        jenis: "teks",
+        key: "satu_perubahan",
+        no: "16",
+        label: "Satu hal yang paling ingin kamu ubah dari kegiatan muda-mudi?",
+        wajib: false,
+        max: 500,
+        panjang: true,
+        placeholder: "Tulis di sini (opsional)",
+      },
+    ],
+  },
+];
+
+export const BERSEDIA_TERLIBAT = ["Mau jadi panitia", "Mau menyumbang ide"];
+export const TERIMA_KASIH_SUB = "Jawabanmu sudah tercatat.";
+
+export type Jawaban = Record<string, unknown>;
+
+/** Teks dirapikan: trim & spasi berulang jadi satu. */
+export function rapikanTeks(v: unknown): string {
+  return typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
+}
+
+/** Nomor WA Indonesia → "62xxxxxxxxxx", atau null bila tidak valid. */
+export function normalisasiWhatsapp(v: unknown): string | null {
+  const angka = rapikanTeks(v).replace(/[\s().-]/g, "");
+  let n = angka.startsWith("+") ? angka.slice(1) : angka;
+  if (!/^\d+$/.test(n)) return null;
+  if (n.startsWith("0")) n = `62${n.slice(1)}`;
+  else if (n.startsWith("8")) n = `62${n}`;
+  return /^628\d{7,12}$/.test(n) ? n : null;
+}
+
+const SKOR = new Set([1, 2, 3, 4, 5]);
+
+/** Galat pertama satu pertanyaan, atau null bila sudah benar. */
+export function galatPertanyaan(p: Pertanyaan, j: Jawaban): string | null {
+  switch (p.jenis) {
+    case "teks": {
+      const t = rapikanTeks(j[p.key]);
+      if (!t) return p.wajib ? `${p.label} wajib diisi.` : null;
+      if (p.min && t.length < p.min) return `${p.label} minimal ${p.min} karakter.`;
+      if (t.length > p.max) return `${p.label} maksimal ${p.max} karakter.`;
+      return null;
+    }
+    case "pilihan":
+      return p.opsi.some((o) => o.nilai === j[p.key]) ? null : "Mohon pilih salah satu.";
+    case "skala":
+      return SKOR.has(Number(j[p.key])) && Number.isInteger(j[p.key]) ? null : "Mohon pilih nilai 1–5.";
+    case "matriks": {
+      const isi = j[p.key];
+      if (!isi || typeof isi !== "object" || Array.isArray(isi)) return "Mohon isi semua baris.";
+      const r = isi as Record<string, unknown>;
+      return p.baris.every((b) => Number.isInteger(r[b.nilai]) && SKOR.has(r[b.nilai] as number))
+        ? null
+        : "Mohon isi semua baris.";
+    }
+    case "banyak": {
+      const v = j[p.key];
+      if (!Array.isArray(v)) return "Mohon pilih minimal satu.";
+      const sah = new Set(p.opsi.map((o) => o.nilai));
+      if (v.some((x) => typeof x !== "string" || !sah.has(x)) || new Set(v).size !== v.length) {
+        return "Pilihan tidak dikenali.";
+      }
+      if (p.eksklusif && v.includes(p.eksklusif) && v.length > 1) {
+        return `"${p.eksklusif}" tidak bisa dipilih bersama pilihan lain.`;
+      }
+      if (p.min === p.max && v.length !== p.min) return `Mohon pilih tepat ${p.min}.`;
+      if (v.length < p.min) return `Mohon pilih minimal ${p.min}.`;
+      if (v.length > p.max) return `Maksimal ${p.max} pilihan.`;
+      if (p.lainnya && v.includes(p.lainnya)) {
+        const t = rapikanTeks(j[`${p.key}_lainnya`]);
+        if (t.length < 2) return 'Mohon tuliskan isian "Lainnya".';
+        if (t.length > 200) return 'Isian "Lainnya" maksimal 200 karakter.';
+      }
+      return null;
+    }
+    case "wilayah": {
+      const desa = j.desa;
+      if (typeof desa !== "string" || !PILIHAN_DESA.includes(desa)) return "Mohon pilih asal desa.";
+      if (desa === DESA_BOARDING) return null;
+      if (desa === DESA_LAINNYA) {
+        const nd = rapikanTeks(j.desa_lainnya);
+        const nk = rapikanTeks(j.kelompok);
+        if (nd.length < 2 || nd.length > 60) return "Mohon tuliskan nama desa (2–60 karakter).";
+        if (nk.length < 1 || nk.length > 60) return "Mohon tuliskan nama kelompok.";
+        return null;
+      }
+      return kelompokDesa(desa).includes(String(j.kelompok)) ? null : "Mohon pilih asal kelompok.";
+    }
+  }
+}
+
+/** Galat-galat yang menahan tombol "Lanjut" di satu langkah. */
+export function galatLangkah(l: Langkah, j: Jawaban): string[] {
+  const galat = l.pertanyaan.map((p) => galatPertanyaan(p, j)).filter((g): g is string => g !== null);
+  if (l.id === "D" && BERSEDIA_TERLIBAT.includes(String(j.kesediaan_terlibat))) {
+    const wa = rapikanTeks(j.whatsapp);
+    if (wa && !normalisasiWhatsapp(wa)) galat.push("Nomor WhatsApp belum benar (contoh: 0812xxxxxxx).");
+  }
+  return galat;
+}
+
+/**
+ * Validasi penuh di server: hanya key yang dikenal yang disimpan (key lain
+ * dibuang), teks dirapikan, WA dinormalisasi. Klien tidak dipercaya.
+ */
+export function validasiJawaban(masuk: unknown): { ok: true; answers: Jawaban } | { ok: false; galat: string } {
+  if (!masuk || typeof masuk !== "object" || Array.isArray(masuk)) return { ok: false, galat: "Format jawaban tidak dikenali." };
+  const j = masuk as Jawaban;
+  for (const l of LANGKAH) {
+    const g = galatLangkah(l, j);
+    if (g.length) return { ok: false, galat: `Bagian ${l.id}: ${g[0]}` };
+  }
+
+  const keluar: Jawaban = { versi: VERSI_KUESIONER };
+  for (const l of LANGKAH) {
+    for (const p of l.pertanyaan) {
+      if (p.jenis === "wilayah") {
+        const desa = j.desa as string;
+        keluar.desa = desa;
+        if (desa === DESA_BOARDING) keluar.kelompok = null;
+        else if (desa === DESA_LAINNYA) {
+          keluar.desa_lainnya = rapikanTeks(j.desa_lainnya);
+          keluar.kelompok = rapikanTeks(j.kelompok);
+        } else keluar.kelompok = j.kelompok;
+      } else if (p.jenis === "teks") {
+        const t = rapikanTeks(j[p.key]);
+        keluar[p.key] = t || null;
+      } else if (p.jenis === "matriks") {
+        const r = j[p.key] as Record<string, number>;
+        keluar[p.key] = Object.fromEntries(p.baris.map((b) => [b.nilai, r[b.nilai]]));
+      } else if (p.jenis === "banyak") {
+        const v = j[p.key] as string[];
+        // Simpan sesuai urutan opsi, supaya rekap & CSV konsisten.
+        keluar[p.key] = p.opsi.map((o) => o.nilai).filter((o) => v.includes(o));
+        if (p.lainnya && v.includes(p.lainnya)) keluar[`${p.key}_lainnya`] = rapikanTeks(j[`${p.key}_lainnya`]);
+      } else {
+        keluar[p.key] = j[p.key];
+      }
+    }
+  }
+  keluar.whatsapp = BERSEDIA_TERLIBAT.includes(String(j.kesediaan_terlibat)) ? normalisasiWhatsapp(j.whatsapp) : null;
+  return { ok: true, answers: keluar };
+}
+
+/** Semua pertanyaan non-wilayah, berurutan (untuk rekap & CSV). */
+export function semuaPertanyaan(): Exclude<Pertanyaan, { jenis: "wilayah" }>[] {
+  return LANGKAH.flatMap((l) => l.pertanyaan).filter(
+    (p): p is Exclude<Pertanyaan, { jenis: "wilayah" }> => p.jenis !== "wilayah",
+  );
+}
