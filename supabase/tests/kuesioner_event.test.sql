@@ -1,0 +1,180 @@
+-- =====================================================================
+-- Tes migrasi 20261204090000_kuesioner_event: kuesioner event publik.
+-- anon hanya bisa menambah jawaban ke event terbuka, tidak bisa membaca;
+-- hanya pengembang yang bisa membaca jawaban & membuka/menutup event.
+-- Satu transaksi, di-rollback.
+-- =====================================================================
+\set ON_ERROR_STOP 1
+begin;
+create extension if not exists pgtap with schema extensions;
+select no_plan();
+
+create schema uji;
+grant usage on schema uji to anon, authenticated;
+create table uji.hasil (no serial primary key, nama text not null, lulus boolean not null, catatan text);
+grant insert, select on uji.hasil to anon, authenticated;
+grant usage on sequence uji.hasil_no_seq to anon, authenticated;
+
+create function uji.cek(p_nama text, p_kondisi boolean) returns void language plpgsql as $$
+begin
+  insert into uji.hasil (nama, lulus) values (p_nama, coalesce(p_kondisi, false));
+end $$;
+
+-- Jalankan p_sql apa adanya (tanpa RETURNING: anon tidak punya hak baca,
+-- jadi INSERT ... RETURNING pasti ditolak). Lulus bila hasilnya sesuai
+-- p_harus_berhasil. Efeknya tetap (dibatalkan di akhir lewat rollback).
+create function uji.coba(p_nama text, p_sql text, p_harus_berhasil boolean)
+returns void language plpgsql as $$
+declare v_pesan text;
+begin
+  begin
+    execute p_sql;
+    v_pesan := null;
+  exception when others then
+    v_pesan := sqlerrm;
+  end;
+  insert into uji.hasil (nama, lulus, catatan) values (
+    p_nama, (v_pesan is null) = p_harus_berhasil, v_pesan);
+end $$;
+
+-- Lulus bila p_sql GAGAL atau tidak menyentuh baris apa pun.
+create function uji.harus_ditolak(p_nama text, p_sql text)
+returns void language plpgsql as $$
+declare v_pesan text; v_baris int;
+begin
+  begin
+    execute 'with t as (' || p_sql || ') select count(*) from t' into v_baris;
+    raise exception 'BARIS:%', v_baris;
+  exception when others then
+    v_pesan := sqlerrm;
+  end;
+  insert into uji.hasil (nama, lulus, catatan) values (
+    p_nama, v_pesan not like 'BARIS:%' or v_pesan = 'BARIS:0', v_pesan);
+end $$;
+
+-- Lulus bila p_sql menyentuh minimal satu baris.
+create function uji.harus_berhasil(p_nama text, p_sql text)
+returns void language plpgsql as $$
+declare v_pesan text; v_baris int;
+begin
+  begin
+    execute 'with t as (' || p_sql || ') select count(*) from t' into v_baris;
+    raise exception 'BARIS:%', v_baris;
+  exception when others then
+    v_pesan := sqlerrm;
+  end;
+  insert into uji.hasil (nama, lulus, catatan) values (
+    p_nama, v_pesan like 'BARIS:%' and v_pesan <> 'BARIS:0', v_pesan);
+end $$;
+
+create function uji.sebagai(p_uid text) returns void language sql as $$
+  select set_config('request.jwt.claim.sub', p_uid, true);
+  select set_config('request.jwt.claims',
+    json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
+$$;
+grant execute on all functions in schema uji to anon, authenticated;
+
+-- Admin desa (bukan pengembang) & pengembang.
+insert into auth.users (id) values
+  ('00000000-0000-0000-0000-0000000000a1'), ('00000000-0000-0000-0000-0000000000a5');
+insert into public.admin (user_id, nama) values
+  ('00000000-0000-0000-0000-0000000000a1', 'Desa'), ('00000000-0000-0000-0000-0000000000a5', 'Dev');
+insert into public.penugasan_peran (user_id, peran_id)
+select '00000000-0000-0000-0000-0000000000a1', id from public.peran where kode = 'admin_desa';
+insert into public.penugasan_peran (user_id, peran_id)
+select '00000000-0000-0000-0000-0000000000a5', id from public.peran where kode = 'pengembang';
+
+-- Event uji (tertutup) di samping event bawaan migrasi (terbuka).
+insert into public.events (slug, title, is_open) values ('uji-tertutup', 'Event uji tertutup', false);
+
+select uji.cek('Event bawaan migrasi ada dan terbuka',
+  exists (select 1 from public.events where slug = 'kuesioner-usia-mandiri-2026-12' and is_open));
+
+-- ---------------------------------------------------------------------
+-- anon (responden tanpa login)
+-- ---------------------------------------------------------------------
+set local role anon;
+select uji.cek('Anon: bisa membaca daftar event (judul & status buka)',
+  (select count(*) >= 2 from public.events));
+select uji.coba('Anon: bisa mengirim jawaban ke event terbuka',
+  $q$ insert into public.event_responses (event_slug, answers, user_agent_hash)
+      values ('kuesioner-usia-mandiri-2026-12', '{"nama":"Uji","versi":1}', repeat('a', 64)) $q$, true);
+select uji.coba('Anon: ditolak mengirim ke event tertutup',
+  $q$ insert into public.event_responses (event_slug, answers)
+      values ('uji-tertutup', '{"nama":"Uji"}') $q$, false);
+select uji.coba('Anon: ditolak mengirim ke event yang tidak ada',
+  $q$ insert into public.event_responses (event_slug, answers)
+      values ('tidak-ada', '{"nama":"Uji"}') $q$, false);
+select uji.coba('Anon: ditolak bila jawaban bukan objek JSON',
+  $q$ insert into public.event_responses (event_slug, answers)
+      values ('kuesioner-usia-mandiri-2026-12', '[1,2,3]') $q$, false);
+select uji.coba('Anon: ditolak bila jawaban terlalu besar',
+  $q$ insert into public.event_responses (event_slug, answers)
+      values ('kuesioner-usia-mandiri-2026-12',
+              jsonb_build_object('x', (select string_agg(md5(i::text), '') from generate_series(1, 2000) i))) $q$, false);
+select uji.coba('Anon: ditolak menentukan id/created_at sendiri',
+  $q$ insert into public.event_responses (id, event_slug, answers)
+      values (gen_random_uuid(), 'kuesioner-usia-mandiri-2026-12', '{"nama":"Uji"}') $q$, false);
+select uji.harus_ditolak('Anon: tidak bisa membaca jawaban',
+  $q$ select 1 from public.event_responses $q$);
+select uji.harus_ditolak('Anon: tidak bisa mengubah jawaban',
+  $q$ update public.event_responses set answers = '{}' returning 1 $q$);
+select uji.harus_ditolak('Anon: tidak bisa menghapus jawaban',
+  $q$ delete from public.event_responses returning 1 $q$);
+select uji.harus_ditolak('Anon: tidak bisa membuka/menutup event',
+  $q$ update public.events set is_open = false returning 1 $q$);
+select uji.harus_ditolak('Anon: tidak bisa membuat event',
+  $q$ insert into public.events (slug, title, is_open) values ('liar', 'Liar', true) returning 1 $q$);
+reset role;
+
+select uji.cek('Jawaban anon tersimpan (dilihat sebagai pemilik database)',
+  (select count(*) = 1 from public.event_responses where event_slug = 'kuesioner-usia-mandiri-2026-12'));
+
+-- ---------------------------------------------------------------------
+-- Admin login yang bukan pengembang
+-- ---------------------------------------------------------------------
+set local role authenticated;
+select uji.sebagai('00000000-0000-0000-0000-0000000000a1');
+select uji.cek('Admin desa: tidak melihat jawaban',
+  not exists (select 1 from public.event_responses));
+select uji.harus_ditolak('Admin desa: tidak bisa membuka/menutup event',
+  $q$ update public.events set is_open = false returning 1 $q$);
+select uji.coba('Admin login: tidak bisa mengirim jawaban sebagai authenticated',
+  $q$ insert into public.event_responses (event_slug, answers)
+      values ('kuesioner-usia-mandiri-2026-12', '{"nama":"Uji"}') $q$, false);
+
+-- ---------------------------------------------------------------------
+-- Pengembang
+-- ---------------------------------------------------------------------
+select uji.sebagai('00000000-0000-0000-0000-0000000000a5');
+select uji.cek('Pengembang: melihat jawaban',
+  (select count(*) = 1 from public.event_responses));
+select uji.harus_berhasil('Pengembang: bisa menutup event',
+  $q$ update public.events set is_open = false where slug = 'kuesioner-usia-mandiri-2026-12' returning 1 $q$);
+select uji.harus_ditolak('Pengembang: tidak bisa mengubah slug event',
+  $q$ update public.events set slug = 'ganti' where slug = 'uji-tertutup' returning 1 $q$);
+select uji.harus_ditolak('Pengembang: tidak bisa menghapus jawaban',
+  $q$ delete from public.event_responses returning 1 $q$);
+reset role;
+
+-- Setelah ditutup, anon langsung ditolak.
+set local role anon;
+select uji.coba('Anon: ditolak setelah event ditutup pengembang',
+  $q$ insert into public.event_responses (event_slug, answers)
+      values ('kuesioner-usia-mandiri-2026-12', '{"nama":"Uji"}') $q$, false);
+reset role;
+
+-- Batas jumlah kiriman per event.
+update public.events set is_open = true, max_responses = 1 where slug = 'kuesioner-usia-mandiri-2026-12';
+set local role anon;
+select uji.cek('Batas kiriman: event dianggap tidak terbuka saat penuh',
+  not public.event_terbuka('kuesioner-usia-mandiri-2026-12'));
+select uji.coba('Batas kiriman: anon ditolak saat penuh',
+  $q$ insert into public.event_responses (event_slug, answers)
+      values ('kuesioner-usia-mandiri-2026-12', '{"nama":"Uji"}') $q$, false);
+reset role;
+
+select ok(lulus, nama || coalesce(' — ' || catatan, '')) from uji.hasil order by no;
+select cmp_ok((select count(*)::int from uji.hasil), '>=', 24, 'Jumlah skenario kuesioner event');
+select * from finish();
+rollback;

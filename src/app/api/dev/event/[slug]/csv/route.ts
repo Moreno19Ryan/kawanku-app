@@ -1,0 +1,27 @@
+import { getAdminSaatIni, punyaIzin } from "@/lib/auth/admin";
+import { getRekapEvent } from "@/lib/kuesioner/dev";
+import { responsKeCsv } from "@/lib/kuesioner/rekap";
+
+/**
+ * Ekspor semua jawaban event (CSV, titik koma + BOM untuk Excel). Hanya
+ * pengembang; RLS event_responses juga hanya mengizinkan sistem.kelola.
+ */
+export async function GET(_request: Request, ctx: RouteContext<"/api/dev/event/[slug]/csv">) {
+  const admin = await getAdminSaatIni();
+  if (!admin || !punyaIzin(admin, "sistem.kelola")) {
+    return Response.json({ galat: "Tidak berhak" }, { status: 403 });
+  }
+  const { slug } = await ctx.params;
+  const rekap = await getRekapEvent(slug);
+  if (!rekap) return Response.json({ galat: "Event tidak ditemukan" }, { status: 404 });
+  if ("galat" in rekap) return Response.json(rekap, { status: 500 });
+
+  const tanggal = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+  return new Response(responsKeCsv(rekap.baris, `${rekap.event.title} · diekspor ${tanggal}`), {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${rekap.event.slug}-${tanggal}.csv"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

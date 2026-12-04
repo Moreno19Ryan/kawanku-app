@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { DaftarEvent } from "@/components/kuesioner/daftar-event";
 import { PageHeader } from "@/components/layout/page-header";
 import { KembaliKePengaturan } from "@/components/pengaturan/kembali";
 import { FormFitur } from "@/components/sistem/form-fitur";
@@ -84,6 +85,9 @@ async function IsiPanel() {
       </Suspense>
       <Suspense fallback={<Skeleton className="h-40" />}>
         <PemantauGalat />
+      </Suspense>
+      <Suspense fallback={<Skeleton className="h-32" />}>
+        <DaftarEvent />
       </Suspense>
 
       <Card>
