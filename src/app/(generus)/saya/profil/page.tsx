@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowLeft, ChevronRight, KeyRound, MapPin } from "lucide-react";
+import { ChevronRight, KeyRound, LogOut, MapPin, MessageSquareWarning } from "lucide-react";
 import { FormDataDiri, FormUsulanKoreksi } from "@/components/generus/form-profil";
 import { SaklarNotifikasi } from "@/components/generus/saklar-notifikasi";
 import { TombolAksi } from "@/components/pengaturan/tombol-aksi";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { batalkanUsulanKoreksi } from "@/lib/generus/actions";
+import { batalkanUsulanKoreksi, keluarGenerus } from "@/lib/generus/actions";
 import { wajibGenerus } from "@/lib/generus/akun";
 import { hitungKelengkapan } from "@/lib/generus/kelengkapan";
 import { hariIniWib } from "@/lib/kegiatan/jadwal";
@@ -45,24 +45,9 @@ type Usulan = {
 
 export default function ProfilSayaPage() {
   return (
-    <div className="lg:max-w-2xl">
-      <Link href="/saya" className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-primary">
-        <ArrowLeft className="size-4" aria-hidden />
-        Beranda
-      </Link>
-      <Suspense fallback={<Memuat className="mt-4 h-96" />}>
-        <ProfilSaya />
-      </Suspense>
-    </div>
-  );
-}
-
-function Baris({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="font-medium">{children}</dd>
-    </div>
+    <Suspense fallback={<Memuat className="mt-8 h-96" />}>
+      <ProfilSaya />
+    </Suspense>
   );
 }
 
@@ -106,92 +91,107 @@ async function ProfilSaya() {
     ada_alamat: Boolean(alamat?.ktp_wilayah || alamat?.ktp_jalan),
   });
 
+  const baris = "flex items-center gap-3.5 border-t border-border px-5 py-3.5 transition-colors duration-200 ease-oneui hover:bg-surface-muted";
+
   return (
-    <div className="flex flex-col gap-4 pt-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Profil saya</h1>
+    <div className="flex flex-col gap-4 pt-6 lg:pt-8">
+      <header>
+        <h1 className="text-[2.125rem] leading-tight font-semibold tracking-tight lg:text-4xl">Profil saya</h1>
+        <p className="mt-1.5 text-[0.95rem] text-muted">Data diri yang bisa diubah sendiri.</p>
+      </header>
 
-      <Card>
-        <div className="mb-4 flex flex-wrap gap-2">
-          <Badge nada="utama">{j.kode}</Badge>
-          {j.kategori_jamaah_nama && <Badge>{j.kategori_jamaah_nama}</Badge>}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <div className="flex flex-col gap-4 lg:sticky lg:top-6">
+          <Card className="flex flex-col items-center text-center">
+            <span
+              aria-hidden
+              className="flex size-22 items-center justify-center rounded-pill bg-primary-soft text-4xl font-semibold text-primary"
+            >
+              {j.nama_lengkap.trim().charAt(0).toUpperCase()}
+            </span>
+            <h2 className="mt-3 text-xl font-semibold">{j.nama_lengkap}</h2>
+            <p className="mt-1 text-sm text-muted tabular-nums">
+              {[j.kategori_jamaah_nama, generus.jamaah.kelompok, `@${generus.username}`].filter(Boolean).join(" · ")}
+            </p>
+            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+              <Badge nada="utama">{j.kode}</Badge>
+              <Badge>{j.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"}</Badge>
+              {j.status_pernikahan && <Badge>{LABEL_STATUS_PERNIKAHAN[j.status_pernikahan] ?? j.status_pernikahan}</Badge>}
+            </div>
+            <div className="mt-4 w-full max-w-60">
+              <div
+                className="h-1.5 overflow-hidden rounded-pill bg-surface-muted"
+                role="progressbar"
+                aria-label="Kelengkapan data diri"
+                aria-valuenow={lengkap.persen}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div className="h-full rounded-pill bg-primary transition-[width] duration-500" style={{ width: `${lengkap.persen}%` }} />
+              </div>
+              <p className="mt-1.5 text-xs text-muted">Data diri {lengkap.persen}% lengkap</p>
+            </div>
+            <p className="mt-3 text-xs text-muted">Nama, jenis kelamin, status pernikahan, dan kelompok diubah admin.</p>
+          </Card>
+
+          <nav aria-label="Akun" className="overflow-hidden rounded-card bg-surface">
+            <h2 className="px-5 pt-4 pb-1.5 text-sm font-semibold text-muted">Akun</h2>
+            <Link href="/saya/alamat" className={baris}>
+              <MapPin className="size-5 shrink-0 text-primary" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">Alamat</span>
+                <span className="block truncate text-sm text-muted">{ringkasAlamat || "Belum diisi"}</span>
+              </span>
+              <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+            </Link>
+            <Link href="/saya/pin" className={baris}>
+              <KeyRound className="size-5 shrink-0 text-primary" aria-hidden />
+              <span className="min-w-0 flex-1 font-medium">Ganti PIN</span>
+              <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+            </Link>
+            <a href="#lapor" className={baris}>
+              <MessageSquareWarning className="size-5 shrink-0 text-primary" aria-hidden />
+              <span className="min-w-0 flex-1 font-medium">Lapor data yang salah</span>
+              <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
+            </a>
+            <form action={keluarGenerus} className="border-t border-border">
+              <button type="submit" className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left font-medium text-danger hover:bg-danger/5">
+                <LogOut className="size-5 shrink-0" aria-hidden />
+                Keluar
+              </button>
+            </form>
+          </nav>
+          <SaklarNotifikasi />
         </div>
-        <dl className="grid grid-cols-2 gap-4 text-sm">
-          <div className="col-span-2">
-            <Baris label="Nama lengkap">{j.nama_lengkap}</Baris>
-          </div>
-          <Baris label="Kelompok">{generus.jamaah.kelompok ?? "–"}</Baris>
-          <Baris label="Jenis kelamin">{j.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan"}</Baris>
-          <Baris label="Status pernikahan">
-            {j.status_pernikahan ? (LABEL_STATUS_PERNIKAHAN[j.status_pernikahan] ?? j.status_pernikahan) : "–"}
-          </Baris>
-        </dl>
-        <p className="mt-4 text-xs text-muted">Data di atas diubah admin. Ada yang salah? Laporkan di bagian bawah.</p>
-      </Card>
 
-      <SaklarNotifikasi />
+        <div className="flex flex-col gap-4">
+          <section className="flex flex-col gap-3 rounded-card bg-surface p-5 sm:p-6">
+            <div className="flex items-end justify-between gap-3">
+              <h2 className="text-lg font-semibold">Data diri</h2>
+              <span className="text-xs text-muted">{lengkap.persen}% lengkap</span>
+            </div>
+            {lengkap.kurang.length > 0 && <p className="text-xs text-muted">Belum diisi: {lengkap.kurang.join(", ")}.</p>}
+            <FormDataDiri
+              hariIni={hariIniWib()}
+              nilai={{
+                nama_panggilan: j.nama_panggilan,
+                tempat_lahir: j.tempat_lahir,
+                tanggal_lahir: j.tanggal_lahir,
+                status_sekolah: j.status_sekolah,
+                kelas: j.kelas,
+                pendidikan_terakhir: j.pendidikan_terakhir,
+                kegiatan: j.kegiatan,
+                no_hp: kontak?.no_hp ?? null,
+                email: kontak?.email ?? null,
+                no_hp_wali: kontak?.no_hp_wali ?? null,
+                nama_ayah: alamat?.nama_ayah ?? null,
+                nama_ibu: alamat?.nama_ibu ?? null,
+              }}
+            />
+          </section>
 
-      <section className="flex flex-col gap-2">
-        <div className="flex items-end justify-between gap-3 px-1">
-          <h2 className="text-sm font-semibold text-muted">Data diri</h2>
-          <span className="text-xs text-muted">{lengkap.persen}% lengkap</span>
-        </div>
-        <div
-          className="h-1.5 overflow-hidden rounded-full bg-surface-muted"
-          role="progressbar"
-          aria-label="Kelengkapan data diri"
-          aria-valuenow={lengkap.persen}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${lengkap.persen}%` }} />
-        </div>
-        {lengkap.kurang.length > 0 && (
-          <p className="px-1 text-xs text-muted">Belum diisi: {lengkap.kurang.join(", ")}.</p>
-        )}
-        <Card>
-          <FormDataDiri
-            hariIni={hariIniWib()}
-            nilai={{
-              nama_panggilan: j.nama_panggilan,
-              tempat_lahir: j.tempat_lahir,
-              tanggal_lahir: j.tanggal_lahir,
-              status_sekolah: j.status_sekolah,
-              kelas: j.kelas,
-              pendidikan_terakhir: j.pendidikan_terakhir,
-              kegiatan: j.kegiatan,
-              no_hp: kontak?.no_hp ?? null,
-              email: kontak?.email ?? null,
-              no_hp_wali: kontak?.no_hp_wali ?? null,
-              nama_ayah: alamat?.nama_ayah ?? null,
-              nama_ibu: alamat?.nama_ibu ?? null,
-            }}
-          />
-        </Card>
-      </section>
-
-      <Link
-        href="/saya/alamat"
-        className="flex items-center gap-3 rounded-card bg-surface p-5 transition-colors duration-200 ease-oneui hover:bg-surface-muted"
-      >
-        <MapPin className="size-5 shrink-0 text-primary" aria-hidden />
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium">Alamat</span>
-          <span className="block truncate text-sm text-muted">{ringkasAlamat || "Belum diisi"}</span>
-        </span>
-        <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
-      </Link>
-
-      <Link
-        href="/saya/pin"
-        className="flex items-center gap-3 rounded-card bg-surface p-5 transition-colors duration-200 ease-oneui hover:bg-surface-muted"
-      >
-        <KeyRound className="size-5 shrink-0 text-primary" aria-hidden />
-        <span className="min-w-0 flex-1 font-medium">Ganti PIN</span>
-        <ChevronRight className="size-5 shrink-0 text-muted" aria-hidden />
-      </Link>
-
-      <section className="flex flex-col gap-2">
-        <h2 className="px-1 text-sm font-semibold text-muted">Lapor data yang diubah admin</h2>
+          <section id="lapor" className="flex scroll-mt-6 flex-col gap-2">
+            <h2 className="px-1 text-sm font-semibold text-muted">Lapor data yang diubah admin</h2>
         <Card>
           <FormUsulanKoreksi />
         </Card>
@@ -218,7 +218,9 @@ async function ProfilSaya() {
             ))}
           </ul>
         )}
-      </section>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

@@ -7,7 +7,7 @@ export function TautanIzin({ k }: { k: Kejadian }) {
   return (
     <Link
       href={`/saya/izin?k=${k.kegiatan.id}&t=${k.tanggal}`}
-      className="shrink-0 rounded-pill px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary-soft"
+      className="inline-flex h-9 shrink-0 items-center rounded-pill bg-primary-soft px-3.5 text-sm font-semibold text-primary hover:bg-primary-soft/70"
     >
       Izin
     </Link>
