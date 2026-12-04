@@ -151,6 +151,11 @@ select uji.cek('Pengembang: melihat jawaban',
   (select count(*) = 1 from public.event_responses));
 select uji.harus_berhasil('Pengembang: bisa menutup event',
   $q$ update public.events set is_open = false where slug = 'kuesioner-usia-mandiri-2026-12' returning 1 $q$);
+-- harus_berhasil membatalkan efeknya (lewat exception); tutup sungguhan
+-- sebagai pengembang untuk skenario anon di bawah.
+update public.events set is_open = false where slug = 'kuesioner-usia-mandiri-2026-12';
+select uji.cek('Pengembang: event benar-benar tertutup',
+  (select not is_open from public.events where slug = 'kuesioner-usia-mandiri-2026-12'));
 select uji.harus_ditolak('Pengembang: tidak bisa mengubah slug event',
   $q$ update public.events set slug = 'ganti' where slug = 'uji-tertutup' returning 1 $q$);
 select uji.harus_ditolak('Pengembang: tidak bisa menghapus jawaban',
