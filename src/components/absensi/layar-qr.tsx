@@ -21,8 +21,11 @@ export function LayarQr({
   hitung,
   judul,
   jam,
+  samping,
 }: {
   sesiId: string;
+  /** Isi tambahan di kolom kanan (mis. kolom scan kartu jamaah). */
+  samping?: ReactNode;
   /** Nama & waktu pertemuan (HP: di atas QR; laptop: kolom kanan). */
   judul: ReactNode;
   /** Jam server + jendela absensi (JamLayar). */
@@ -132,7 +135,51 @@ export function LayarQr({
             Layar penuh
           </button>
         </div>
+        {samping && <div className="w-full">{samping}</div>}
       </div>
     </div>
+  );
+}
+
+/** Jumlah hadir yang naik langsung (Realtime) untuk Layar absensi tanpa QR. */
+export function HadirLangsung({
+  sesiId,
+  hitung,
+  awal,
+}: {
+  sesiId: string;
+  hitung: () => ReturnType<typeof hadirLayar>;
+  awal: number;
+}) {
+  const [hadir, setHadir] = useState(awal);
+  useEffect(() => {
+    const supabase = createClient();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const perbarui = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const n = await hitung().catch(() => null);
+        if (n !== null) setHadir(n);
+      }, 250);
+    };
+    const berhenti = langganan(supabase, `layar-hadir-${sesiId}`, (kanal) =>
+      kanal.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "absensi", filter: `sesi_id=eq.${sesiId}` },
+        perbarui,
+      ),
+    );
+    return () => {
+      clearTimeout(timer);
+      berhenti();
+    };
+  }, [sesiId, hitung]);
+  return (
+    <span className="font-semibold text-success" aria-live="polite">
+      <span key={hadir} className="kk-angka-naik inline-block tabular-nums">
+        {hadir}
+      </span>{" "}
+      hadir
+    </span>
   );
 }

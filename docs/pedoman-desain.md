@@ -141,6 +141,13 @@ Pola halaman kerja pertama (dipakai juga untuk A2, A4, A5):
   kotak scan menempel di kiri, daftar peserta di kanan dengan chip filter
   (berisi jumlah) dan tombol cepat **H / I / S** (`PilihStatus`; Izin memilih
   alasan, × mengosongkan).
+- **Layar absensi** (`/layar/[id]`, usul Reno 3 Des 2026) menyesuaikan
+  peserta: campuran jamaah + generus → QR (generus, scan pakai HP) dan kolom
+  **scan kartu** jamaah di layar yang sama; khusus generus → QR + kolom kecil
+  "Kartu keringanan"; tanpa generus → kolom scan besar + jumlah hadir.
+  `ScanLayar`: kolom selalu siap untuk scanner USB (fokus kembali sendiri),
+  hanya nama depan & jam tercatat, tanpa penanda keringanan (layar bisa
+  dipancarkan ke proyektor).
 
 ## Kegiatan & Pengaturan (A5 & A2, halaman utama)
 

@@ -201,7 +201,7 @@ async function DetailSesi({ params, cari }: { params: Promise<{ id: string }>; c
               <PanelScan catat={catatKode.bind(null, sesi.id)} bolehLihatKeringanan={akses.bolehLihatKeringanan} />
               <Link href={`/layar/${sesi.id}`} target="_blank" className={buttonClass("kedua", "w-full")}>
                 <QrCode className="size-4" aria-hidden />
-                Tampilkan QR layar
+                Buka layar absensi
               </Link>
             </Card>
           ) : (
