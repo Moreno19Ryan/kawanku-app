@@ -149,6 +149,17 @@ Pola halaman kerja pertama (dipakai juga untuk A2, A4, A5):
   hanya nama depan & jam tercatat, tanpa penanda keringanan (layar bisa
   dipancarkan ke proyektor).
 
+## Kegiatan & Pengaturan (A5 & A2, halaman utama)
+
+- **Kegiatan**: judul + "N pertemuan bulan ini"; kartu biru **Berikutnya**
+  (tombol **Isi pemateri** bila belum ada & berwenang); peringatan pertemuan
+  tanpa pemateri; chip rentang 7/14/30 hari; agenda per hari. Laptop: aksi
+  (Pengumuman, Pengajar, Kelola kegiatan) di kanan judul, kolom kanan berisi
+  kalender bulan (titik = ada pertemuan) & ringkasan; HP: pintasan 3 ikon.
+- **Pengaturan**: kartu akun (nama, ringkasan peran) di atas, lalu grup
+  bagian `grup` di `bagian.ts` (Akun, Desa, Data & sistem, Bantuan); laptop
+  dua kolom. Bagian yang tampil tetap mengikuti izin.
+
 **Aturan sejak 28 Okt 2026 (Reno): setiap halaman dibuat dua versi, HP dan
 laptop/PC**; area jamaah tidak lagi dibatasi selebar HP di laptop.
 
