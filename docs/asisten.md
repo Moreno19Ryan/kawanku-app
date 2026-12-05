@@ -22,6 +22,9 @@ tabel baru). Batas data tetap RLS dan wewenang tiap admin.
 | Saran | Pengajar rutin (aktif) di wilayah yang dikelola admin itu **belum mengisi 6 pekan** terakhir (dari `pertemuan_materi`) |
 | Peringatan | Kemungkinan data jamaah ganda: nama (dirapikan) & tanggal lahir sama, untuk admin yang boleh mengubah data jamaah |
 | Peringatan | Pengembang: galat aplikasi yang belum dicek dalam 7 hari terakhir |
+| Peringatan (analitik) | **Kehadiran cenderung menurun**: garis tren regresi ≤ −3 poin/bulan dengan R² ≥ 0,5, hanya bila penurunannya tidak beruntun (yang beruntun sudah ditangkap aturan "turun dua bulan"); disertai proyeksi bulan depan |
+| Saran (analitik) | **Kelompok tertinggal**: kehadiran kelompok skor-z ≤ −1 dan ≥ 10 poin di bawah rata-rata kelompok (minimal 3 kelompok) |
+| Saran (analitik) | **Pola kehadiran rendah**: aturan asosiasi "jika kategori/kelompok X maka status rendah" (confidence ≥ 50%, lift ≥ 1,3, minimal 3 jamaah dari 10 dipantau); kelompok yang sudah disebut kartu "tertinggal" tidak diulang |
 
 ## Isi untuk generus (`getSaranGenerus`)
 
@@ -74,6 +77,34 @@ tabel baru). Batas data tetap RLS dan wewenang tiap admin.
   tiap bulan ada kartu "Rapor … sudah siap" di Beranda; tanggal 1 ada
   notifikasi HP.
 - Semua kalimat di atas masih draf, menunggu persetujuan Reno.
+
+## Lapis analitik (Reno, 5 Des 2026)
+
+Selain aturan sederhana, Asisten memakai enam cara berpikir, semuanya
+dihitung di server sendiri (tanpa layanan AI berbayar), lewat pustaka murni
+`src/lib/matematika/`:
+
+| Cara | Pustaka | Dipakai untuk |
+| ---- | ------- | ------------- |
+| Struktur data | peta frekuensi, himpunan, matriks kemunculan bersama | sebaran status, kendala yang sering bersamaan, kata kunci jawaban terbuka |
+| Algoritma | `cakupanRakus()` (greedy set cover), pengurutan | kombinasi waktu yang menjangkau paling banyak, urutan prioritas sapaan |
+| Statistika dasar | `statistik.ts`: rata-rata, median, kuartil, simpangan baku, skor-z, selang Wilson 95%, korelasi Pearson | kelompok tertinggal, rentang perkiraan persentase |
+| Logika | `logika.ts`: `aturanAsosiasi()` (support, confidence, lift) | pola "jika A maka B" |
+| Aljabar linear | `matriks.ts`: invers Gauss-Jordan, `regresi()` (ridge), matriks korelasi | garis tren kehadiran, model aspek penilaian → kehadiran |
+| Kalkulus | `kalkulus.ts`: turunan numerik, integral trapesium, `trenLinear()` | laju perubahan, proyeksi, efek marginal ∂ŷ/∂xᵢ |
+
+- Kehadiran: `src/lib/asisten/analitik.ts` → `saranAnalitik()` (kartu
+  Beranda admin, tabel di atas) dan `catatanKehadiran()` (bagian "Catatan
+  Asisten KawanKu" di `/cetak/laporan`).
+- Kuesioner event: `src/lib/kuesioner/analisis.ts` → laporan PDF
+  `/cetak/kuesioner/[slug]` (hanya pengembang, tombol "Laporan PDF" di
+  `/dev/event/[slug]`). Hanya angka gabungan; nama & WhatsApp tidak pernah
+  keluar dari modul ini. Analisis lanjutan (logika, regresi, efek marginal)
+  baru tampil setelah minimal 10 jawaban (`MINIMAL_ANALISIS`).
+- Komponen cetak bersama: `CatatanAsisten`
+  (`src/components/asisten/catatan-asisten.tsx`, bentuk data
+  `BagianCatatan` di `src/lib/asisten/catatan.ts`).
+- Angka desimal ditulis gaya Indonesia lewat `desimal()` (koma).
 
 ## Teknis
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { saranAnalitik } from "./analitik";
 import { getAksesAbsensi } from "@/lib/absensi/akses";
 import { getAdminSaatIni, punyaIzin } from "@/lib/auth/admin";
 import { getPengajuanIzin } from "@/lib/absensi/izin";
@@ -151,7 +152,7 @@ export async function getSaranAdmin(): Promise<Saran[]> {
       const batas = new Date(sekarang.getTime() - 14 * 24 * 3600_000).toISOString();
       const sapaan = await getSapaanTerakhir(ids);
       const sudah = new Set([...sapaan.values()].filter((s) => s.created_at >= batas).map((s) => s.jamaah_id));
-      return saranLaporan(hasil.laporan, sudah);
+      return [...saranLaporan(hasil.laporan, sudah), ...saranAnalitik(hasil.laporan)];
     }),
   ]);
   return urutkanSaran(bagian.flat());

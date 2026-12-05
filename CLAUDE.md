@@ -231,6 +231,11 @@ Catatan Next.js 16: file `middleware.ts` sudah diganti namanya menjadi
   pintasan Izin masuk, & Perlu perhatian) + notifikasi pagi ke HP admin;
   sambutan generus (`src/lib/generus/sambutan.ts`); rapor bulanan
   `/saya/rapor` (`raporBulan()`) + notifikasi tanggal 1.
+  Lapis analitik (statistika, logika, aljabar linear, kalkulus; pustaka
+  murni `src/lib/matematika/`, tanpa AI berbayar): `saranAnalitik()` &
+  `catatanKehadiran()` (`src/lib/asisten/analitik.ts`, juga di
+  `/cetak/laporan`); laporan kuesioner `/cetak/kuesioner/[slug]`
+  (`src/lib/kuesioner/analisis.ts`, angka gabungan saja).
   Pemantau galat: `src/instrumentation.ts` + halaman galat → RPC
   `catat_galat` → Panel pengembang (tabel `galat_aplikasi`, hanya pengembang).
 - Notifikasi HP (`docs/notifikasi.md`): generus menyalakan Web Push
@@ -309,6 +314,7 @@ src/
     cetak/kartu/        # lembar cetak kartu QR (A4, tanpa navigasi)
     cetak/rekap/        # lembar cetak rekap absensi (KopDokumen, A4)
     cetak/laporan/      # laporan bulanan kehadiran & kegiatan (KopDokumen, A4)
+    cetak/kuesioner/    # laporan hasil kuesioner event (angka gabungan, hanya pengembang)
     cetak/akun/         # slip info masuk akun generus (alamat + QR, username, aturan PIN)
     api/rekap/          # GET ekspor rekap absensi (CSV)
     api/notifikasi/kirim/ # POST dari database (pg_net): kirim Web Push pengingat
