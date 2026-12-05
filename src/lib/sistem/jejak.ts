@@ -19,7 +19,7 @@ export const KELOMPOK_TABEL: Record<string, { judul: string; tabel: string[] }> 
   akun: { judul: "Akun & akses", tabel: ["admin", "akun_generus", "penugasan_peran", "peran", "peran_izin"] },
   sistem: {
     judul: "Pengaturan & sistem",
-    tabel: ["pengaturan_sistem", "fitur", "fitur_kelompok", "kelompok", "kategori_jamaah", "cadangan_jadwal"],
+    tabel: ["pengaturan_sistem", "fitur", "fitur_kelompok", "kelompok", "kategori_jamaah", "cadangan_jadwal", "event_responses"],
   },
 };
 
@@ -28,6 +28,7 @@ const NAMA_TABEL: Record<string, string> = {
   jamaah_identitas: "NIK & No. KK",
   jamaah_janda_duda: "Keterangan janda/duda",
   jamaah_keringanan: "Keringanan",
+  event_responses: "Jawaban kuesioner",
   jamaah_kontak: "Kontak jamaah",
   jamaah_pribadi: "Data pribadi jamaah",
   keluarga: "Keluarga",
