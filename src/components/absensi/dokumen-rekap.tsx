@@ -1,14 +1,15 @@
 import { Sparkles } from "lucide-react";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
+import { LATAR_NADA, LegendaKehadiran, nadaPersen, TEKS_NADA, Ubin } from "@/components/dokumen/warna";
 import type { Rekap, Sel } from "@/lib/absensi/rekap";
 import { tanggalJam } from "@/lib/waktu";
 
 const LABEL_SEL: Record<Sel, string> = { H: "Hadir", I: "Izin", S: "Sakit", A: "Tidak hadir", "-": "—" };
 const WARNA_SEL: Record<Sel, string> = {
-  H: "font-semibold",
-  I: "",
-  S: "",
-  A: "text-paper-muted",
+  H: "font-semibold text-paper-baik",
+  I: "text-paper-aksen",
+  S: "text-paper-waspada",
+  A: "font-semibold text-paper-bahaya",
   "-": "text-paper-muted/60",
 };
 
@@ -31,26 +32,20 @@ export function DokumenRekap({ rekap, dicetak }: { rekap: Rekap; dicetak?: strin
 
   return (
     <article className="flex flex-col gap-5 bg-paper text-paper-fg">
-      <KopDokumen judul={rekap.judul} keterangan={rekap.keterangan} hitamPutih />
+      <KopDokumen judul={rekap.judul} keterangan={rekap.keterangan} />
 
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-5 print:grid-cols-5">
-        {[
-          { l: "Kehadiran", v: total.persen === null ? "–" : `${total.persen}%` },
-          { l: "Hadir", v: total.hadir },
-          { l: "Izin", v: total.izin },
-          { l: "Sakit", v: total.sakit },
-          { l: "Tidak hadir", v: total.alpa },
-        ].map((s) => (
-          <div key={s.l} className="rounded-[2mm] border border-paper-muted/40 px-3 py-2">
-            <p className="text-[8pt] text-paper-muted">{s.l}</p>
-            <p className="text-[14pt] font-bold leading-tight">{s.v}</p>
-          </div>
-        ))}
+        <Ubin label="Kehadiran" nilai={total.persen === null ? "–" : `${total.persen}%`} nada={nadaPersen(total.persen)} />
+        <Ubin label="Hadir" nilai={total.hadir} nada="baik" />
+        <Ubin label="Izin" nilai={total.izin} nada="cukup" />
+        <Ubin label="Sakit" nilai={total.sakit} nada="waspada" />
+        <Ubin label="Tidak hadir" nilai={total.alpa} nada={total.alpa ? "bahaya" : "netral"} />
       </section>
+      {!perSesi && <LegendaKehadiran />}
 
       {rekap.catatan.length > 0 && (
-        <section className="rounded-[2mm] border border-paper-muted/40 px-4 py-3 break-inside-avoid">
-          <p className="mb-1.5 flex items-center gap-1.5 text-[9pt] font-semibold">
+        <section className="rounded-[2mm] bg-paper-aksen-soft px-4 py-3 break-inside-avoid">
+          <p className="mb-1.5 flex items-center gap-1.5 text-[9pt] font-semibold text-paper-aksen">
             <Sparkles className="size-3.5" aria-hidden />
             Catatan otomatis
           </p>
@@ -67,7 +62,7 @@ export function DokumenRekap({ rekap, dicetak }: { rekap: Rekap; dicetak?: strin
       ) : perSesi ? (
         <table className="w-full border-collapse text-[9pt]">
           <thead>
-            <tr className="border-y-2 border-paper-fg text-left">
+            <tr className="border-y-2 border-paper-aksen text-left text-paper-aksen">
               <th className="w-8 py-1.5 pr-2">No</th>
               <th className="py-1.5 pr-2">Nama</th>
               <th className="py-1.5 pr-2">Kode</th>
@@ -95,7 +90,7 @@ export function DokumenRekap({ rekap, dicetak }: { rekap: Rekap; dicetak?: strin
         <div className="overflow-x-auto print:overflow-visible">
           <table className="w-full border-collapse text-[8pt]">
             <thead>
-              <tr className="border-y-2 border-paper-fg">
+              <tr className="border-y-2 border-paper-aksen text-paper-aksen">
                 <th className="w-7 py-1.5 pr-1 text-left">No</th>
                 <th className="py-1.5 pr-2 text-left">Nama</th>
                 {banyakKelompok && <th className="py-1.5 pr-2 text-left">Kelompok</th>}
@@ -126,7 +121,9 @@ export function DokumenRekap({ rekap, dicetak }: { rekap: Rekap; dicetak?: strin
                   <td className="px-1 py-0.5 text-center">{b.izin}</td>
                   <td className="px-1 py-0.5 text-center">{b.sakit}</td>
                   <td className="px-1 py-0.5 text-center">{b.alpa}</td>
-                  <td className="px-1 py-0.5 text-right font-semibold">{b.persen ?? "–"}</td>
+                  <td className="px-1 py-0.5 text-right">
+                    {b.persen == null ? "–" : <span className={`rounded-full px-1 font-semibold ${LATAR_NADA[nadaPersen(b.persen)]}`}>{b.persen}</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -144,7 +141,7 @@ export function DokumenRekap({ rekap, dicetak }: { rekap: Rekap; dicetak?: strin
                 <td className="px-1 py-1 text-center">{total.izin}</td>
                 <td className="px-1 py-1 text-center">{total.sakit}</td>
                 <td className="px-1 py-1 text-center">{total.alpa}</td>
-                <td className="px-1 py-1 text-right font-semibold">{total.persen ?? "–"}</td>
+                <td className={`px-1 py-1 text-right font-semibold ${TEKS_NADA[nadaPersen(total.persen)]}`}>{total.persen ?? "–"}</td>
               </tr>
             </tfoot>
           </table>

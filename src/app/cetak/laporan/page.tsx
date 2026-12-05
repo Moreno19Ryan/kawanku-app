@@ -5,6 +5,7 @@ import { Sparkles } from "lucide-react";
 import { TombolCetak } from "@/components/absensi/tombol-cetak";
 import { CatatanAsisten } from "@/components/asisten/catatan-asisten";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
+import { Batang, LATAR_NADA, LegendaKehadiran, nadaPersen, Ubin } from "@/components/dokumen/warna";
 import { bulanWib, daftarBulan, namaBulan } from "@/lib/absensi/laporan-hitung";
 import { bacaParamLaporan, getLaporan } from "@/lib/absensi/laporan";
 import { getSapaanTerakhir } from "@/lib/absensi/sapaan";
@@ -30,6 +31,12 @@ export default function CetakLaporanPage({ searchParams }: PageProps<"/cetak/lap
 }
 
 const persen = (n: number | null) => (n === null ? "–" : `${n}%`);
+
+/** Persen kehadiran dalam pil berwarna (hijau baik … merah perlu tindakan). */
+function Persen({ p }: { p: number | null }) {
+  if (p === null) return <span className="text-paper-muted">–</span>;
+  return <span className={`rounded-full px-1.5 py-px font-semibold tabular-nums ${LATAR_NADA[nadaPersen(p)]}`}>{p}%</span>;
+}
 
 function daftarNama(nama: string[], maks = 12): string {
   if (nama.length <= maks) return nama.join(", ");
@@ -67,26 +74,19 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
         <KopDokumen
           judul="Laporan Bulanan Kehadiran & Kegiatan"
           keterangan={`${namaWilayah} · ${namaBulan(bulan)}${param.peserta === "generus" ? " · generus" : ""}`}
-          hitamPutih
         />
 
         <section className="grid grid-cols-2 gap-2 sm:grid-cols-4 print:grid-cols-4">
-          {[
-            { l: "Rata-rata kehadiran", v: persen(l.ringkas.persen) },
-            { l: "Pertemuan", v: l.ringkas.pertemuan },
-            { l: `Rajin (${peserta})`, v: l.ringkas.rajin },
-            { l: "Perlu disapa", v: l.ringkas.perluDisapa },
-          ].map((x) => (
-            <div key={x.l} className="rounded-[2mm] border border-paper-muted/40 px-3 py-2">
-              <p className="text-[8pt] text-paper-muted">{x.l}</p>
-              <p className="text-[14pt] font-bold leading-tight">{x.v}</p>
-            </div>
-          ))}
+          <Ubin label="Rata-rata kehadiran" nilai={persen(l.ringkas.persen)} nada={nadaPersen(l.ringkas.persen)} />
+          <Ubin label="Pertemuan" nilai={l.ringkas.pertemuan} nada="cukup" />
+          <Ubin label={`Rajin (${peserta})`} nilai={l.ringkas.rajin} nada={l.ringkas.rajin ? "baik" : "netral"} ket="hadir ≥ 85%" />
+          <Ubin label="Perlu disapa" nilai={l.ringkas.perluDisapa} nada={l.ringkas.perluDisapa ? "bahaya" : "baik"} ket="3 pertemuan tidak hadir" />
         </section>
+        <LegendaKehadiran />
 
         {l.sorotan.length > 0 && (
-          <section className="rounded-[2mm] border border-paper-muted/40 px-4 py-3 break-inside-avoid">
-            <p className="mb-1.5 flex items-center gap-1.5 text-[9pt] font-semibold">
+          <section className="rounded-[2mm] bg-paper-aksen-soft px-4 py-3 break-inside-avoid">
+            <p className="mb-1.5 flex items-center gap-1.5 text-[9pt] font-semibold text-paper-aksen">
               <Sparkles className="size-3.5" aria-hidden />
               Sorotan
             </p>
@@ -98,25 +98,32 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
           </section>
         )}
 
+        <CatatanAsisten
+          temuan={catatanKehadiran(l)}
+          pengantar={`Dihitung otomatis dari data kehadiran ${l.bulan.length} bulan (${namaBulan(l.bulan[0])} – ${namaBulan(l.bulan.at(-1)!)}), tanpa menyebut nama. Ini bahan pertimbangan untuk musyawarah, keputusan tetap di tangan pengurus.`}
+        />
+
         <section className="break-inside-avoid">
-          <h2 className="mb-1.5 text-[11pt] font-semibold">Kehadiran per kegiatan</h2>
+          <h2 className="mb-1.5 break-after-avoid border-l-[1.5mm] border-paper-aksen pl-2 text-[11pt] font-semibold text-paper-aksen">Kehadiran per kegiatan</h2>
           {l.perKegiatan.length === 0 ? (
             <p className="text-paper-muted">Belum ada pertemuan berabsensi di bulan ini.</p>
           ) : (
             <table className="w-full border-collapse text-[9pt]">
               <thead>
-                <tr className="border-y-2 border-paper-fg text-left">
+                <tr className="border-y-2 border-paper-aksen text-left text-paper-aksen">
                   <th className="py-1.5 pr-2">Kegiatan</th>
                   <th className="py-1.5 pr-2 text-right">Pertemuan</th>
+                  <th className="w-[40mm] py-1.5 pr-2" aria-label="Grafik" />
                   <th className="py-1.5 text-right">Kehadiran</th>
                 </tr>
               </thead>
               <tbody>
                 {l.perKegiatan.map((k) => (
-                  <tr key={k.nama} className="border-b border-paper-muted/30">
+                  <tr key={k.nama} className="border-b border-paper-muted/25">
                     <td className="py-1 pr-2">{k.nama}</td>
                     <td className="py-1 pr-2 text-right tabular-nums">{k.pertemuan}</td>
-                    <td className="py-1 text-right tabular-nums">{persen(k.persen)}</td>
+                    <td className="py-1 pr-2"><Batang persen={k.persen ?? 0} nada={nadaPersen(k.persen)} /></td>
+                    <td className="py-1 text-right"><Persen p={k.persen} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -126,13 +133,14 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
 
         {l.seri.length > 1 && (
           <section className="break-inside-avoid">
-            <h2 className="mb-1.5 text-[11pt] font-semibold">Kehadiran per kelompok</h2>
+            <h2 className="mb-1.5 break-after-avoid border-l-[1.5mm] border-paper-aksen pl-2 text-[11pt] font-semibold text-paper-aksen">Kehadiran per kelompok</h2>
             <table className="w-full border-collapse text-[9pt]">
               <tbody>
                 {l.seri.map((s) => (
-                  <tr key={s.id} className="border-b border-paper-muted/30">
+                  <tr key={s.id} className="border-b border-paper-muted/25">
                     <td className="py-1 pr-2">{s.nama}</td>
-                    <td className="py-1 text-right tabular-nums">{persen(s.persen)}</td>
+                    <td className="w-[60mm] py-1 pr-2"><Batang persen={s.persen ?? 0} nada={nadaPersen(s.persen)} /></td>
+                    <td className="w-[16mm] py-1 text-right"><Persen p={s.persen} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -142,14 +150,14 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
 
         {l.perKategori.length > 0 && (
           <section className="break-inside-avoid">
-            <h2 className="mb-1.5 text-[11pt] font-semibold">Kehadiran per kategori</h2>
+            <h2 className="mb-1.5 break-after-avoid border-l-[1.5mm] border-paper-aksen pl-2 text-[11pt] font-semibold text-paper-aksen">Kehadiran per kategori</h2>
             <table className="w-full border-collapse text-[9pt]">
               <tbody>
                 {l.perKategori.map((k) => (
-                  <tr key={k.nama} className="border-b border-paper-muted/30">
+                  <tr key={k.nama} className="border-b border-paper-muted/25">
                     <td className="py-1 pr-2">{k.nama}</td>
                     <td className="py-1 pr-2 text-right tabular-nums">{k.jumlah} orang</td>
-                    <td className="py-1 text-right tabular-nums">{persen(k.persen)}</td>
+                    <td className="py-1 text-right"><Persen p={k.persen} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -159,10 +167,10 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
 
         {pengajar.length > 0 && (
           <section className="break-inside-avoid">
-            <h2 className="mb-1.5 text-[11pt] font-semibold">Pengajar bulan ini</h2>
+            <h2 className="mb-1.5 break-after-avoid border-l-[1.5mm] border-paper-aksen pl-2 text-[11pt] font-semibold text-paper-aksen">Pengajar bulan ini</h2>
             <table className="w-full border-collapse text-[9pt]">
               <thead>
-                <tr className="border-y-2 border-paper-fg text-left">
+                <tr className="border-y-2 border-paper-aksen text-left text-paper-aksen">
                   <th className="py-1.5 pr-2">Pemateri</th>
                   <th className="py-1.5 pr-2 text-right">Sesi</th>
                   <th className="py-1.5 pr-2">Kegiatan</th>
@@ -171,7 +179,7 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
               </thead>
               <tbody>
                 {pengajar.map((p) => (
-                  <tr key={p.nama} className="border-b border-paper-muted/30 align-top">
+                  <tr key={p.nama} className="border-b border-paper-muted/25 align-top">
                     <td className="py-1 pr-2">{p.nama}</td>
                     <td className="py-1 pr-2 text-right tabular-nums">{p.sesi}</td>
                     <td className="py-1 pr-2">{p.kegiatan.join(", ")}</td>
@@ -184,12 +192,12 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
         )}
 
         <section className="break-inside-avoid">
-          <h2 className="mb-1.5 text-[11pt] font-semibold">Tindak lanjut</h2>
+          <h2 className="mb-1.5 break-after-avoid border-l-[1.5mm] border-paper-aksen pl-2 text-[11pt] font-semibold text-paper-aksen">Tindak lanjut</h2>
           {perlu.length === 0 ? (
-            <p>Alhamdulillah, tidak ada {peserta} yang tidak hadir 3 pertemuan berturut-turut.</p>
+            <p className="text-paper-baik">Alhamdulillah, tidak ada {peserta} yang tidak hadir 3 pertemuan berturut-turut.</p>
           ) : (
             <>
-              <p className="mb-1">
+              <p className="mb-1 font-semibold text-paper-bahaya">
                 {perlu.length} {peserta} perlu disapa, {perlu.filter((b) => sapaan.has(b.id)).length} di antaranya sudah
                 disapa:
               </p>
@@ -198,7 +206,7 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
                   const s = sapaan.get(b.id);
                   return (
                     <li key={b.id}>
-                      {b.nama} ({b.kelompok}){s ? ` · disapa ${tanggalJam(s.created_at)}${s.catatan ? `: ${s.catatan}` : ""}` : " · belum disapa"}
+                      {b.nama} ({b.kelompok}){s ? ` · disapa ${tanggalJam(s.created_at)}${s.catatan ? `: ${s.catatan}` : ""}` : " · "}{!s && <span className="font-medium text-paper-bahaya">belum disapa</span>}
                     </li>
                   );
                 })}
@@ -207,15 +215,10 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
           )}
           {rajin.length > 0 && (
             <p className="mt-2">
-              <span className="font-semibold">MasyaAllah, rajin hadir:</span> {daftarNama(rajin.map((b) => b.nama))}.
+              <span className="font-semibold text-paper-baik">MasyaAllah, rajin hadir:</span> {daftarNama(rajin.map((b) => b.nama))}.
             </p>
           )}
         </section>
-
-        <CatatanAsisten
-          bagian={catatanKehadiran(l)}
-          pengantar={`Dihitung otomatis dari data kehadiran ${l.bulan.length} bulan (${namaBulan(l.bulan[0])} – ${namaBulan(l.bulan.at(-1)!)}), tanpa menyebut nama. Ini bahan pertimbangan untuk musyawarah, keputusan tetap di tangan pengurus.`}
-        />
 
         <footer className="mt-2 border-t border-paper-muted/40 pt-3 text-[9pt] text-paper-muted">
           <p className="text-paper-fg">

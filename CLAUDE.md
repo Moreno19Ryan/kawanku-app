@@ -231,7 +231,8 @@ Catatan Next.js 16: file `middleware.ts` sudah diganti namanya menjadi
   pintasan Izin masuk, & Perlu perhatian) + notifikasi pagi ke HP admin;
   sambutan generus (`src/lib/generus/sambutan.ts`); rapor bulanan
   `/saya/rapor` (`raporBulan()`) + notifikasi tanggal 1.
-  Lapis analitik (statistika, logika, aljabar linear, kalkulus; pustaka
+  Lapis analitik (Reno, 6 Des 2026: struktur data, algoritma, statistika
+  dasar, aturan; aljabar linear & kalkulus sengaja tidak dipakai; pustaka
   murni `src/lib/matematika/`, tanpa AI berbayar): `saranAnalitik()` &
   `catatanKehadiran()` (`src/lib/asisten/analitik.ts`, juga di
   `/cetak/laporan`); laporan kuesioner `/cetak/kuesioner/[slug]`
@@ -503,8 +504,11 @@ supabase/
   memutar logo, dan beri jarak bebas ≥ ½ tinggi huruf K.
 - Logo desa: pakai `LogoDesa` (`public/brand/desa/`, lihat README aset desa).
   Footer (termasuk halaman login) = horizontal 28–36 px; jangan pasang
-  lambang desa besar di atas formulir login; setiap dokumen cetak/ekspor wajib memakai `KopDokumen` (hitam putih →
-  `hitamPutih`); kartu QR memakai `KartuQr`. Jangan regangkan, putar, atau
+  lambang desa besar di atas formulir login; setiap dokumen cetak/ekspor wajib memakai `KopDokumen`; laporan & rekap
+  cetak **berwarna** (Reno, 6 Des 2026): warna makna dari
+  `src/components/dokumen/warna.tsx` (hijau baik, biru cukup, oranye perlu
+  perhatian, merah perlu tindakan; token `paper-*`), selalu disertai angka/teks;
+  `hitamPutih` hanya untuk kartu & slip akun; kartu QR memakai `KartuQr`. Jangan regangkan, putar, atau
   ubah warnanya di luar varian yang ada.
 
 **Database**

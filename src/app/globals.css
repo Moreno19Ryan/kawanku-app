@@ -128,6 +128,15 @@
   --color-paper: #ffffff;
   --color-paper-fg: #1b2733;
   --color-paper-muted: #5b6772;
+  /* Warna makna di dokumen cetak (kontras AA di atas putih). */
+  --color-paper-aksen: #026e9a;
+  --color-paper-aksen-soft: #e6f4fa;
+  --color-paper-baik: #17824a;
+  --color-paper-baik-soft: #e5f5ec;
+  --color-paper-waspada: #9a5a00;
+  --color-paper-waspada-soft: #fdf2df;
+  --color-paper-bahaya: #c22f2f;
+  --color-paper-bahaya-soft: #fbe7e7;
 
   /* Radius: sudut membulat besar khas One UI */
   --radius-control: 0.875rem; /* input, tombol */
@@ -290,5 +299,13 @@ body {
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* Dokumen cetak berwarna: browser jangan membuang warna latar saat mencetak. */
+@media print {
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

@@ -1,6 +1,11 @@
 /**
  * Bentuk "Catatan Asisten KawanKu" di dokumen cetak (laporan bulanan &
- * laporan kuesioner): enam bagian, satu per cara berpikir.
+ * laporan kuesioner). Dikelompokkan menurut makna supaya mudah dibaca
+ * pengurus: perlu perhatian, sudah baik, saran langkah.
+ *
+ * `cara` mencatat cara menghitungnya (ditampilkan kecil), dari empat cara
+ * yang dipakai Asisten: struktur data, algoritma, statistika, aturan.
  */
-export type Temuan = { judul: string; isi: string };
-export type BagianCatatan = { kode: string; judul: string; metode: string; temuan: Temuan[] };
+export type NadaCatatan = "perhatian" | "baik" | "saran";
+export type CaraHitung = "struktur data" | "algoritma" | "statistika" | "aturan";
+export type Temuan = { nada: NadaCatatan; judul: string; isi: string; cara: CaraHitung };

@@ -90,27 +90,40 @@ export function skorZ(x: readonly number[]): (number | null)[] {
   return x.map((v) => (m === null || !s ? null : (v - m) / s));
 }
 
-/** Korelasi Pearson dua deret berpasangan; null bila tidak bisa dihitung. */
-export function korelasi(x: readonly number[], y: readonly number[]): number | null {
-  const n = Math.min(x.length, y.length);
-  if (n < 3) return null;
-  const mx = jumlah(x.slice(0, n)) / n;
-  const my = jumlah(y.slice(0, n)) / n;
-  let sxy = 0;
-  let sxx = 0;
-  let syy = 0;
-  for (let i = 0; i < n; i++) {
-    const dx = x[i] - mx;
-    const dy = y[i] - my;
-    sxy += dx * dy;
-    sxx += dx * dx;
-    syy += dy * dy;
-  }
-  return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null;
-}
-
 /** Bulatkan ke d desimal (untuk tampilan). */
 export const bulat = (v: number, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
 
 /** Angka desimal gaya Indonesia (koma), mis. 3,45. */
 export const desimal = (v: number, d = 1) => bulat(v, d).toLocaleString("id-ID", { maximumFractionDigits: d });
+
+export type Tren = {
+  /** Kemiringan garis tren: perubahan rata-rata per langkah (mis. poin per bulan). */
+  laju: number;
+  /** Perkiraan satu langkah ke depan bila arah berlanjut. */
+  proyeksi: number;
+  /** Seberapa lurus arahnya (0..1); dekat 1 = konsisten. */
+  r2: number;
+  n: number;
+};
+
+/**
+ * Garis tren y = a + b·t (t = 0, 1, …) lewat kuadrat terkecil biasa;
+ * null bila kurang dari 3 titik.
+ */
+export function trenLinear(y: readonly number[]): Tren | null {
+  const n = y.length;
+  if (n < 3) return null;
+  const tRata = (n - 1) / 2;
+  const yRata = jumlah(y) / n;
+  let sxy = 0;
+  let sxx = 0;
+  for (let t = 0; t < n; t++) {
+    sxy += (t - tRata) * (y[t] - yRata);
+    sxx += (t - tRata) ** 2;
+  }
+  const b = sxy / sxx;
+  const a = yRata - b * tRata;
+  const sst = y.reduce((s, v) => s + (v - yRata) ** 2, 0);
+  const sse = y.reduce((s, v, t) => s + (v - (a + b * t)) ** 2, 0);
+  return { laju: b, proyeksi: a + b * n, r2: sst ? 1 - sse / sst : 1, n };
+}

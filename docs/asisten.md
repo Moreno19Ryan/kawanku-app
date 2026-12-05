@@ -78,32 +78,36 @@ tabel baru). Batas data tetap RLS dan wewenang tiap admin.
   notifikasi HP.
 - Semua kalimat di atas masih draf, menunggu persetujuan Reno.
 
-## Lapis analitik (Reno, 5 Des 2026)
+## Lapis analitik (Reno, 5–6 Des 2026)
 
-Selain aturan sederhana, Asisten memakai enam cara berpikir, semuanya
-dihitung di server sendiri (tanpa layanan AI berbayar), lewat pustaka murni
+Supaya terasa cerdas dan mandiri tanpa machine learning berbayar, Asisten
+memakai empat cara, semuanya dihitung di server sendiri lewat pustaka murni
 `src/lib/matematika/`:
 
 | Cara | Pustaka | Dipakai untuk |
 | ---- | ------- | ------------- |
-| Struktur data | peta frekuensi, himpunan, matriks kemunculan bersama | sebaran status, kendala yang sering bersamaan, kata kunci jawaban terbuka |
-| Algoritma | `cakupanRakus()` (greedy set cover), pengurutan | kombinasi waktu yang menjangkau paling banyak, urutan prioritas sapaan |
-| Statistika dasar | `statistik.ts`: rata-rata, median, kuartil, simpangan baku, skor-z, selang Wilson 95%, korelasi Pearson | kelompok tertinggal, rentang perkiraan persentase |
-| Logika | `logika.ts`: `aturanAsosiasi()` (support, confidence, lift) | pola "jika A maka B" |
-| Aljabar linear | `matriks.ts`: invers Gauss-Jordan, `regresi()` (ridge), matriks korelasi | garis tren kehadiran, model aspek penilaian → kehadiran |
-| Kalkulus | `kalkulus.ts`: turunan numerik, integral trapesium, `trenLinear()` | laju perubahan, proyeksi, efek marginal ∂ŷ/∂xᵢ |
+| Struktur data | peta frekuensi, himpunan, kemunculan bersama | sebaran status, kendala yang sering bersamaan, kata kunci jawaban terbuka |
+| Algoritma | `cakupanRakus()` (greedy set cover), pengurutan | kombinasi waktu yang menjangkau paling banyak, urutan prioritas sapaan, kegiatan yang perlu ditinjau |
+| Statistika dasar | `statistik.ts`: rata-rata, median, kuartil, simpangan baku, skor-z, selang Wilson 95%, garis tren `trenLinear()` | arah kehadiran & proyeksi, kelompok tertinggal, rentang perkiraan persentase |
+| Aturan | `logika.ts`: `aturanAsosiasi()` (support, confidence, lift) | pola "jika A maka B" |
+
+**Aljabar linear dan kalkulus sengaja tidak dipakai**: data KawanKu kecil
+(ratusan jamaah, beberapa bulan), jadi regresi bermatriks atau turunan tidak
+lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
 
 - Kehadiran: `src/lib/asisten/analitik.ts` → `saranAnalitik()` (kartu
-  Beranda admin, tabel di atas) dan `catatanKehadiran()` (bagian "Catatan
-  Asisten KawanKu" di `/cetak/laporan`).
+  Beranda admin, tabel di atas) dan `catatanKehadiran()` (Catatan Asisten
+  di `/cetak/laporan`).
 - Kuesioner event: `src/lib/kuesioner/analisis.ts` → laporan PDF
   `/cetak/kuesioner/[slug]` (hanya pengembang, tombol "Laporan PDF" di
   `/dev/event/[slug]`). Hanya angka gabungan; nama & WhatsApp tidak pernah
-  keluar dari modul ini. Analisis lanjutan (logika, regresi, efek marginal)
-  baru tampil setelah minimal 10 jawaban (`MINIMAL_ANALISIS`).
-- Komponen cetak bersama: `CatatanAsisten`
-  (`src/components/asisten/catatan-asisten.tsx`, bentuk data
-  `BagianCatatan` di `src/lib/asisten/catatan.ts`).
+  keluar dari modul ini. Pola "jika … maka …" dan perbandingan baru tampil
+  setelah minimal 10 jawaban (`MINIMAL_ANALISIS`).
+- Catatan Asisten di dokumen cetak dikelompokkan menurut makna, bukan nama
+  metode: **Perlu perhatian** (merah muda), **Sudah baik** (hijau), **Saran
+  langkah** (biru). Tiap butir diberi tanda kecil cara hitungnya. Bentuk
+  data `Temuan` di `src/lib/asisten/catatan.ts`; komponen `CatatanAsisten`
+  (`src/components/asisten/catatan-asisten.tsx`).
 - Angka desimal ditulis gaya Indonesia lewat `desimal()` (koma).
 
 ## Teknis
