@@ -3,10 +3,12 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Sparkles } from "lucide-react";
 import { TombolCetak } from "@/components/absensi/tombol-cetak";
+import { CatatanAsisten } from "@/components/asisten/catatan-asisten";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
 import { bulanWib, daftarBulan, namaBulan } from "@/lib/absensi/laporan-hitung";
 import { bacaParamLaporan, getLaporan } from "@/lib/absensi/laporan";
 import { getSapaanTerakhir } from "@/lib/absensi/sapaan";
+import { catatanKehadiran } from "@/lib/asisten/analitik";
 import { getAksesKegiatan } from "@/lib/kegiatan/akses";
 import { getRekapPengajar } from "@/lib/kegiatan/rekap-pengajar";
 import { tanggalJam } from "@/lib/waktu";
@@ -209,6 +211,11 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
             </p>
           )}
         </section>
+
+        <CatatanAsisten
+          bagian={catatanKehadiran(l)}
+          pengantar={`Dihitung otomatis dari data kehadiran ${l.bulan.length} bulan (${namaBulan(l.bulan[0])} – ${namaBulan(l.bulan.at(-1)!)}), tanpa menyebut nama. Ini bahan pertimbangan untuk musyawarah, keputusan tetap di tangan pengurus.`}
+        />
 
         <footer className="mt-2 border-t border-paper-muted/40 pt-3 text-[9pt] text-paper-muted">
           <p className="text-paper-fg">

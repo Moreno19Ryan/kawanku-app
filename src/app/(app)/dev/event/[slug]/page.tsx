@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ChevronLeft, Download, ExternalLink, TriangleAlert } from "lucide-react";
+import { ChevronLeft, Download, ExternalLink, FileText, TriangleAlert } from "lucide-react";
 import { PILIHAN_DESA, kelompokDesa } from "@/config/wilayah-bekasi-timur";
 import { SaklarEvent } from "@/components/kuesioner/saklar-event";
 import { TombolHapusRespons } from "@/components/kuesioner/tombol-hapus-respons";
@@ -100,6 +100,10 @@ async function Isi({
             <a href={`/api/dev/event/${slug}/csv`} className={buttonClass("kedua")}>
               <Download className="size-4" aria-hidden />
               Export CSV
+            </a>
+            <a href={`/cetak/kuesioner/${slug}`} target="_blank" className={buttonClass("kedua")}>
+              <FileText className="size-4" aria-hidden />
+              Laporan PDF
             </a>
             {jalurPublik ? (
               <Link href={jalurPublik} target="_blank" className={buttonClass("netral")}>
