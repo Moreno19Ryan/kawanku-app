@@ -158,9 +158,31 @@ select uji.cek('Pengembang: event benar-benar tertutup',
   (select not is_open from public.events where slug = 'kuesioner-usia-mandiri-2026-12'));
 select uji.harus_ditolak('Pengembang: tidak bisa mengubah slug event',
   $q$ update public.events set slug = 'ganti' where slug = 'uji-tertutup' returning 1 $q$);
-select uji.harus_ditolak('Pengembang: tidak bisa menghapus jawaban',
+reset role;
+-- Admin desa juga tidak bisa menghapus.
+set local role authenticated;
+select uji.sebagai('00000000-0000-0000-0000-0000000000a1');
+select uji.harus_ditolak('Admin desa: tidak bisa menghapus jawaban',
+  $q$ delete from public.event_responses returning 1 $q$);
+select uji.sebagai('00000000-0000-0000-0000-0000000000a5');
+select uji.harus_berhasil('Pengembang: bisa menghapus jawaban',
   $q$ delete from public.event_responses returning 1 $q$);
 reset role;
+-- Hapus sungguhan satu jawaban tambahan, lalu cek jejaknya.
+insert into public.event_responses (id, event_slug, answers)
+values ('00000000-0000-0000-0000-00000000e001', 'uji-tertutup', '{"nama":"Trial"}');
+set local role authenticated;
+select uji.sebagai('00000000-0000-0000-0000-0000000000a5');
+delete from public.event_responses where id = '00000000-0000-0000-0000-00000000e001';
+reset role;
+select uji.cek('Jawaban yang dihapus pengembang benar-benar hilang',
+  not exists (select 1 from public.event_responses where id = '00000000-0000-0000-0000-00000000e001'));
+select uji.cek('Hapus jawaban tercatat di jejak aktivitas',
+  exists (select 1 from public.jejak_aktivitas
+          where tabel = 'event_responses' and aksi = 'delete'
+            and baris_id = '00000000-0000-0000-0000-00000000e001'));
+select uji.cek('Jawaban lain tetap ada',
+  (select count(*) = 1 from public.event_responses));
 
 -- Setelah ditutup, anon langsung ditolak.
 set local role anon;
@@ -180,6 +202,6 @@ select uji.coba('Batas kiriman: anon ditolak saat penuh',
 reset role;
 
 select ok(lulus, nama || coalesce(' — ' || catatan, '')) from uji.hasil order by no;
-select cmp_ok((select count(*)::int from uji.hasil), '>=', 24, 'Jumlah skenario kuesioner event');
+select cmp_ok((select count(*)::int from uji.hasil), '>=', 29, 'Jumlah skenario kuesioner event');
 select * from finish();
 rollback;

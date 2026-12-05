@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ChevronLeft, Download, ExternalLink, TriangleAlert } from "lucide-react";
 import { PILIHAN_DESA, kelompokDesa } from "@/config/wilayah-bekasi-timur";
 import { SaklarEvent } from "@/components/kuesioner/saklar-event";
+import { TombolHapusRespons } from "@/components/kuesioner/tombol-hapus-respons";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -188,10 +189,10 @@ async function Isi({
             <Card>
               <h2 className="text-lg font-semibold">Daftar responden</h2>
               <p className="mt-1 mb-4 text-sm text-muted">
-                Ketuk nama untuk melihat jawaban lengkap. Tanda <TriangleAlert className="inline size-4 text-danger" aria-label="ganda" /> =
+                Ketuk nama untuk melihat jawaban lengkap dan tombol hapus (dua kali konfirmasi). Tanda <TriangleAlert className="inline size-4 text-danger" aria-label="ganda" /> =
                 kemungkinan isian ganda (nama + desa + kelompok sama).
               </p>
-              <DaftarResponden baris={baris} ganda={ganda} />
+              <DaftarResponden baris={baris} ganda={ganda} slug={slug} />
             </Card>
           </>
         )}
@@ -411,7 +412,7 @@ function tampil(v: unknown): string {
   return v == null || v === "" ? "-" : String(v);
 }
 
-function DaftarResponden({ baris, ganda }: { baris: BarisRespons[]; ganda: Set<string> }) {
+function DaftarResponden({ baris, ganda, slug }: { baris: BarisRespons[]; ganda: Set<string>; slug: string }) {
   const terbaru = [...baris].reverse();
   return (
     <ul className="flex flex-col divide-y divide-border">
@@ -443,6 +444,9 @@ function DaftarResponden({ baris, ganda }: { baris: BarisRespons[]; ganda: Set<s
               <dt className="text-muted">WhatsApp</dt>
               <dd>{tampil(b.answers.whatsapp)}</dd>
             </dl>
+            <div className="mt-2 flex">
+              <TombolHapusRespons id={b.id} slug={slug} nama={String(b.answers.nama ?? "responden ini")} />
+            </div>
           </details>
         </li>
       ))}
