@@ -231,6 +231,12 @@ Catatan Next.js 16: file `middleware.ts` sudah diganti namanya menjadi
   pintasan Izin masuk, & Perlu perhatian) + notifikasi pagi ke HP admin;
   sambutan generus (`src/lib/generus/sambutan.ts`); rapor bulanan
   `/saya/rapor` (`raporBulan()`) + notifikasi tanggal 1.
+  Lapis analitik (Reno, 6 Des 2026: struktur data, algoritma, statistika
+  dasar, aturan; aljabar linear & kalkulus sengaja tidak dipakai; pustaka
+  murni `src/lib/matematika/`, tanpa AI berbayar): `saranAnalitik()` &
+  `catatanKehadiran()` (`src/lib/asisten/analitik.ts`, juga di
+  `/cetak/laporan`); laporan kuesioner `/cetak/kuesioner/[slug]`
+  (`src/lib/kuesioner/analisis.ts`, angka gabungan saja).
   Pemantau galat: `src/instrumentation.ts` + halaman galat → RPC
   `catat_galat` → Panel pengembang (tabel `galat_aplikasi`, hanya pengembang).
 - Notifikasi HP (`docs/notifikasi.md`): generus menyalakan Web Push
@@ -309,6 +315,7 @@ src/
     cetak/kartu/        # lembar cetak kartu QR (A4, tanpa navigasi)
     cetak/rekap/        # lembar cetak rekap absensi (KopDokumen, A4)
     cetak/laporan/      # laporan bulanan kehadiran & kegiatan (KopDokumen, A4)
+    cetak/kuesioner/    # laporan hasil kuesioner event: slide A4 mendatar + "Tampilkan di layar" (angka gabungan, hanya pengembang)
     cetak/akun/         # slip info masuk akun generus (alamat + QR, username, aturan PIN)
     api/rekap/          # GET ekspor rekap absensi (CSV)
     api/notifikasi/kirim/ # POST dari database (pg_net): kirim Web Push pengingat
@@ -497,8 +504,11 @@ supabase/
   memutar logo, dan beri jarak bebas ≥ ½ tinggi huruf K.
 - Logo desa: pakai `LogoDesa` (`public/brand/desa/`, lihat README aset desa).
   Footer (termasuk halaman login) = horizontal 28–36 px; jangan pasang
-  lambang desa besar di atas formulir login; setiap dokumen cetak/ekspor wajib memakai `KopDokumen` (hitam putih →
-  `hitamPutih`); kartu QR memakai `KartuQr`. Jangan regangkan, putar, atau
+  lambang desa besar di atas formulir login; setiap dokumen cetak/ekspor wajib memakai `KopDokumen`; laporan & rekap
+  cetak **berwarna** (Reno, 6 Des 2026): warna makna dari
+  `src/components/dokumen/warna.tsx` (hijau baik, biru cukup, oranye perlu
+  perhatian, merah perlu tindakan; token `paper-*`), selalu disertai angka/teks;
+  `hitamPutih` hanya untuk kartu & slip akun; kartu QR memakai `KartuQr`. Jangan regangkan, putar, atau
   ubah warnanya di luar varian yang ada.
 
 **Database**

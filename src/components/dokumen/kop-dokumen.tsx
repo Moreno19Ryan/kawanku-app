@@ -6,6 +6,8 @@ type KopDokumenProps = {
   keterangan?: string;
   /** Pakai logo satu nada untuk dokumen yang dicetak hitam putih. */
   hitamPutih?: boolean;
+  /** `horizontal` (bawaan) = lambang + nama desa; `mark` = lambang saja. */
+  logo?: "horizontal" | "mark";
 };
 
 /**
@@ -13,12 +15,12 @@ type KopDokumenProps = {
  * daftar jamaah, dan dokumen lain yang dicetak/diekspor. Logo desa horizontal
  * di kiri atas (tinggi 40–48 px). Dirancang untuk latar kertas putih.
  */
-export function KopDokumen({ judul, keterangan, hitamPutih }: KopDokumenProps) {
+export function KopDokumen({ judul, keterangan, hitamPutih, logo = "horizontal" }: KopDokumenProps) {
   return (
     <header className="flex flex-col gap-4 border-b-2 border-paper-fg pb-4 text-paper-fg sm:flex-row sm:items-center sm:justify-between print:flex-row print:items-center print:justify-between">
       <LogoDesa
-        variant="horizontal"
-        height={44}
+        variant={logo}
+        height={logo === "mark" ? 52 : 44}
         tone={hitamPutih ? "grayscale" : "light"}
       />
       <div className="sm:text-right print:text-right">

@@ -281,7 +281,8 @@ setiap sesi.
 2. **Pratinjau** langsung tampil di bawah filter. Tampilannya sama persis
    dengan hasil cetak.
 3. **Cetak / PDF** membuka `/cetak/rekap`, halaman tanpa navigasi dengan
-   `KopDokumen` hitam putih. Rekap bulanan dicetak A4 mendatar, rekap per
+   `KopDokumen` dan warna makna (H hijau, I biru, S oranye, A merah; persen
+   kehadiran berwarna). Rekap bulanan dicetak A4 mendatar, rekap per
    kegiatan A4 tegak.
 4. **Unduh Excel (CSV)** lewat `/api/rekap`: pemisah titik koma dan BOM UTF-8,
    jadi langsung rapi di Excel berbahasa Indonesia dan Google Sheets. Baris

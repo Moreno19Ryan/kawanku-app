@@ -1,0 +1,515 @@
+/**
+ * Analisis kuesioner untuk laporan PDF (/cetak/kuesioner/[slug]) beserta
+ * "Catatan Asisten KawanKu". Murni (tanpa I/O) dan hanya menghasilkan
+ * angka gabungan: nama, nomor WhatsApp, dan jawaban per orang tidak keluar
+ * dari sini (teks bebas dikembalikan tanpa identitas).
+ *
+ * Cara yang dipakai (dihitung di server sendiri, tanpa layanan AI berbayar):
+ * - struktur data: peta frekuensi, himpunan, kemunculan bersama;
+ * - algoritma: pemilihan waktu rakus (greedy set cover), pengurutan;
+ * - statistika dasar: proporsi + selang Wilson 95%, rata-rata, median,
+ *   perbandingan antarkelompok responden;
+ * - aturan: "jika A maka B" (support, confidence, lift).
+ */
+import { TOTAL_KELOMPOK } from "@/config/wilayah-bekasi-timur";
+import type { Temuan } from "@/lib/asisten/catatan";
+import { aturanAsosiasi, cakupanRakus } from "@/lib/matematika/logika";
+import { desimal, ringkas, selangWilson, type Ringkasan } from "@/lib/matematika/statistik";
+import { daftarTeksBebas, hitungOpsi, namaDesa, namaKelompok, tandaGanda, type BarisRespons } from "./rekap";
+import { LAINNYA, LANGKAH, type Jawaban } from "./usia-mandiri";
+
+/** Di bawah jumlah ini, pola "jika … maka …" dan perbandingan tidak ditampilkan. */
+export const MINIMAL_ANALISIS = 10;
+
+const teks = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
+const daftar = (v: unknown): string[] => (Array.isArray(v) ? v.map(teks).filter(Boolean) : v ? [teks(v)] : []);
+const persen = (v: number) => `${desimal(v * 100)}%`;
+const pr = (v: number) => `${desimal(v)}%`;
+
+export type BarisOpsi = { label: string; jumlah: number; persen: number; bawah: number | null; atas: number | null };
+export type TabelPertanyaan = {
+  no: string;
+  key: string;
+  label: string;
+  jenis: "pilihan" | "banyak";
+  petunjuk?: string;
+  /** Jumlah responden yang menjawab pertanyaan ini. */
+  n: number;
+  baris: BarisOpsi[];
+};
+export type StatSkala = { key: string; label: string; ringkas: Ringkasan; sebaran: number[] };
+
+export type AnalisisKuesioner = {
+  n: number;
+  pertama: string | null;
+  terakhir: string | null;
+  jumlahDesa: number;
+  kelompokTerwakili: number;
+  totalKelompok: number;
+  kemungkinanGanda: number;
+  /** Bagian responden yang hadir hampir selalu/sering (0..1), null bila kosong. */
+  hadirRutin: number | null;
+  profil: TabelPertanyaan[];
+  pertanyaan: TabelPertanyaan[];
+  kesiapan: StatSkala | null;
+  penilaian: StatSkala[];
+  wilayah: { desa: string; jumlah: number }[];
+  /** Jawaban terbuka tanpa nama; teks yang sama digabung. */
+  teksBebas: { label: string; isi: { teks: string; jumlah: number }[]; total: number }[];
+  catatan: Temuan[];
+};
+
+/** Frekuensi hadir → skor 5 (hampir selalu) s.d. 1 (hampir tidak pernah). */
+export const SKOR_HADIR: Record<string, number> = {
+  "Hampir selalu": 5,
+  Sering: 4,
+  "Kadang-kadang": 3,
+  Jarang: 2,
+  "Hampir tidak pernah": 1,
+};
+
+const PROFIL = new Set(["usia", "jenis_kelamin", "kegiatan"]);
+
+type PertanyaanOpsi = { no: string; key: string; label: string; jenis: "pilihan" | "banyak"; petunjuk?: string; opsi: { nilai: string }[] };
+type PertanyaanMatriks = { key: string; baris: { nilai: string; label: string }[] };
+
+const semua = () => LANGKAH.flatMap((l) => l.pertanyaan);
+
+function pertanyaanOpsi(): PertanyaanOpsi[] {
+  return semua().flatMap((p) => (p.jenis === "pilihan" || p.jenis === "banyak" ? [p] : []));
+}
+
+function matriksPenilaian(): PertanyaanMatriks | null {
+  return semua().flatMap((p) => (p.jenis === "matriks" ? [p] : []))[0] ?? null;
+}
+
+function nilaiSkala(v: unknown): number | null {
+  return Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5 ? (v as number) : null;
+}
+
+/** "Kegiatan: Kerja shift" → "kegiatan Kerja shift". */
+const frasa = (s: string) => s.replace(/^([^:]+): /, (_, a: string) => `${a.toLowerCase()} `);
+
+const urutan = (opsi: string[], label: string) => (opsi.includes(label) ? opsi.indexOf(label) : opsi.length);
+
+function tabel(baris: BarisRespons[], p: PertanyaanOpsi): TabelPertanyaan {
+  const menjawab = baris.filter((b) => daftar(b.answers[p.key]).length > 0);
+  const n = menjawab.length;
+  const opsi = p.opsi.map((o) => o.nilai);
+  return {
+    no: p.no,
+    key: p.key,
+    label: p.label,
+    jenis: p.jenis,
+    petunjuk: p.petunjuk,
+    n,
+    baris: hitungOpsi(menjawab, p.key, opsi)
+      .filter((h) => opsi.includes(h.label) || h.jumlah > 0)
+      // Pilihan tunggal sering berurutan (usia, frekuensi): ikuti urutan
+      // opsi. Pilihan ganda tetap urut terbanyak.
+      .sort((x, y) => (p.jenis === "pilihan" ? urutan(opsi, x.label) - urutan(opsi, y.label) : 0))
+      .map((h) => {
+        const ci = selangWilson(h.jumlah, n);
+        return { ...h, bawah: ci?.bawah ?? null, atas: ci?.atas ?? null };
+      }),
+  };
+}
+
+function statSkala(key: string, label: string, nilai: (number | null)[]): StatSkala {
+  const sah = nilai.filter((v): v is number => v != null);
+  return { key, label, ringkas: ringkas(sah), sebaran: [1, 2, 3, 4, 5].map((s) => sah.filter((v) => v === s).length) };
+}
+
+const WIB = "Asia/Jakarta";
+const hariWib = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: WIB });
+const jamWib = (iso: string) => Number(new Date(iso).toLocaleString("en-GB", { timeZone: WIB, hour: "2-digit", hour12: false })) % 24;
+
+// Kata umum yang tidak bermakna untuk peta kata kunci teks bebas.
+const KATA_UMUM = new Set(
+  (
+    "yang dan di ke dari untuk dengan ini itu ada lebih agar supaya biar juga atau karena jadi bisa akan sudah " +
+    "belum tidak tak ga gak nggak enggak sih aja saja lagi kalau kalo pada para dalam oleh sama serta namun tapi " +
+    "tetapi saya aku kita kami kamu mereka nya dong deh ya iya mau ingin pengen banget sangat sekali kurang " +
+    "hal semua setiap tiap masih harus perlu bikin buat dia an kak mas mbak"
+  ).split(" "),
+);
+
+/** Peta frekuensi kata (≥ 4 huruf, tanpa kata umum) yang muncul di ≥ 2 jawaban. */
+export function kataKunci(isi: string[], batas = 8): { kata: string; jumlah: number }[] {
+  const peta = new Map<string, number>();
+  for (const t of isi) {
+    const kata = new Set(
+      t
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[^a-z\s]/g, " ")
+        .split(/\s+/)
+        .filter((k) => k.length >= 4 && !KATA_UMUM.has(k)),
+    );
+    for (const k of kata) peta.set(k, (peta.get(k) ?? 0) + 1);
+  }
+  return [...peta.entries()]
+    .filter(([, j]) => j >= 2)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, batas)
+    .map(([kata, jumlah]) => ({ kata, jumlah }));
+}
+
+/** Gabungkan teks yang sama (huruf kecil, spasi & tanda baca akhir dirapikan); urut terbanyak. */
+export function gabungTeks(isi: string[]): { teks: string; jumlah: number }[] {
+  const peta = new Map<string, { teks: string; jumlah: number }>();
+  for (const t of isi) {
+    const k = t.toLowerCase().replace(/\s+/g, " ").replace(/[.!?,\s]+$/, "").trim();
+    if (!k) continue;
+    const ada = peta.get(k);
+    if (ada) ada.jumlah++;
+    else peta.set(k, { teks: t.trim(), jumlah: 1 });
+  }
+  return [...peta.values()].sort((a, b) => b.jumlah - a.jumlah || a.teks.localeCompare(b.teks));
+}
+
+/** Pasangan opsi yang paling sering dipilih bersama (kemunculan bersama). */
+export function pasanganTeratas(pilihan: string[][], batas = 3): { a: string; b: string; jumlah: number }[] {
+  const peta = new Map<string, number>();
+  for (const p of pilihan) {
+    const u = [...new Set(p)].sort();
+    for (let i = 0; i < u.length; i++) {
+      for (let j = i + 1; j < u.length; j++) {
+        const k = `${u[i]}\u0000${u[j]}`;
+        peta.set(k, (peta.get(k) ?? 0) + 1);
+      }
+    }
+  }
+  return [...peta.entries()]
+    .filter(([, j]) => j >= 2)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, batas)
+    .map(([k, jumlah]) => {
+      const [a, b] = k.split("\u0000");
+      return { a, b, jumlah };
+    });
+}
+
+// ---------------------------------------------------------------------
+// Analisis utama
+// ---------------------------------------------------------------------
+
+export function analisisKuesioner(baris: BarisRespons[]): AnalisisKuesioner {
+  const n = baris.length;
+  const urut = [...baris].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const semuaOpsi = pertanyaanOpsi();
+  const profil = semuaOpsi.filter((p) => PROFIL.has(p.key)).map((p) => tabel(baris, p));
+  const pertanyaan = semuaOpsi.filter((p) => !PROFIL.has(p.key)).map((p) => tabel(baris, p));
+
+  const perDesa = new Map<string, number>();
+  const kelompok = new Set<string>();
+  for (const b of baris) {
+    const d = namaDesa(b.answers);
+    perDesa.set(d, (perDesa.get(d) ?? 0) + 1);
+    const k = namaKelompok(b.answers);
+    if (k && k !== "-" && !d.endsWith("(lainnya)")) kelompok.add(`${d}|${k}`);
+  }
+
+  const kesiapanP = semua().find((p) => p.jenis === "skala");
+  const kesiapan =
+    kesiapanP && kesiapanP.jenis === "skala"
+      ? statSkala(kesiapanP.key, kesiapanP.label, baris.map((b) => nilaiSkala(b.answers[kesiapanP.key])))
+      : null;
+
+  const mat = matriksPenilaian();
+  const nilaiAspek = (a: Jawaban, k: string) => nilaiSkala((a[mat?.key ?? ""] as Record<string, unknown> | undefined)?.[k]);
+  const penilaian = (mat?.baris ?? []).map((r) => statSkala(r.nilai, r.label, baris.map((b) => nilaiAspek(b.answers, r.nilai))));
+
+  const teksMentah = daftarTeksBebas(baris).filter((s) => s.isi.length);
+  const skorHadir = baris.map((b) => SKOR_HADIR[teks(b.answers.frekuensi_hadir)]).filter((v): v is number => v != null);
+
+  return {
+    n,
+    pertama: urut[0]?.created_at ?? null,
+    terakhir: urut.at(-1)?.created_at ?? null,
+    jumlahDesa: perDesa.size,
+    kelompokTerwakili: kelompok.size,
+    totalKelompok: TOTAL_KELOMPOK,
+    kemungkinanGanda: tandaGanda(baris).size,
+    hadirRutin: skorHadir.length ? skorHadir.filter((s) => s >= 4).length / skorHadir.length : null,
+    profil,
+    pertanyaan,
+    kesiapan,
+    penilaian,
+    wilayah: [...perDesa.entries()].map(([desa, jumlah]) => ({ desa, jumlah })).sort((a, b) => b.jumlah - a.jumlah),
+    teksBebas: teksMentah.map((s) => ({ label: s.label, isi: gabungTeks(s.isi.map((x) => x.teks)), total: s.isi.length })),
+    catatan: susunCatatan({
+      baris,
+      urut,
+      pertanyaan,
+      penilaian,
+      kesiapan,
+      teksBebas: teksMentah.flatMap((s) => s.isi.map((x) => x.teks)),
+      nilaiAspek,
+      aspek: mat?.baris ?? [],
+    }),
+  };
+}
+
+// ---------------------------------------------------------------------
+// Catatan Asisten KawanKu
+// ---------------------------------------------------------------------
+
+type Bahan = {
+  baris: BarisRespons[];
+  urut: BarisRespons[];
+  pertanyaan: TabelPertanyaan[];
+  penilaian: StatSkala[];
+  kesiapan: StatSkala | null;
+  teksBebas: string[];
+  nilaiAspek: (a: Jawaban, k: string) => number | null;
+  aspek: { nilai: string; label: string }[];
+};
+
+function susunCatatan(b: Bahan): Temuan[] {
+  const hasil: Temuan[] = [];
+  const n = b.baris.length;
+  if (!n) return hasil;
+  const cari = (key: string) => b.pertanyaan.find((p) => p.key === key);
+  const pilihan = (key: string, buang: string[] = []) => b.baris.map((r) => daftar(r.answers[key]).filter((x) => !buang.includes(x)));
+  const skor = (r: BarisRespons) => SKOR_HADIR[teks(r.answers.frekuensi_hadir)];
+
+  // Statistika: kehadiran rutin.
+  const hadir = cari("frekuensi_hadir");
+  if (hadir?.n) {
+    const rutin = hadir.baris.filter((r) => r.label === "Hampir selalu" || r.label === "Sering").reduce((s, r) => s + r.jumlah, 0);
+    const p = rutin / hadir.n;
+    const ci = selangWilson(rutin, hadir.n);
+    hasil.push({
+      nada: p >= 0.5 ? "baik" : "perhatian",
+      judul: `${persen(p)} hadir rutin`,
+      isi:
+        `${rutin} dari ${hadir.n} responden hadir hampir selalu atau sering dalam 3 bulan terakhir` +
+        (ci && hadir.n >= 5 ? ` (perkiraan untuk seluruh muda-mudi: ${persen(ci.bawah)}–${persen(ci.atas)}).` : "."),
+      cara: "statistika",
+    });
+  }
+
+  // Statistika: kendala terbesar.
+  const kendala = cari("kendala_hadir");
+  const kendalaAtas = kendala?.baris.find((r) => r.jumlah && r.label !== LAINNYA);
+  if (kendala?.n && kendalaAtas) {
+    hasil.push({
+      nada: "perhatian",
+      judul: `Kendala terbesar: ${kendalaAtas.label.toLowerCase()}`,
+      isi:
+        `Dipilih ${pr(kendalaAtas.persen)} responden` +
+        (kendalaAtas.bawah != null && kendala.n >= 5 ? ` (perkiraan ${persen(kendalaAtas.bawah)}–${persen(kendalaAtas.atas!)}).` : "."),
+      cara: "statistika",
+    });
+  }
+
+  // Struktur data: kendala yang sering bersamaan.
+  const pasKendala = pasanganTeratas(pilihan("kendala_hadir", [LAINNYA]), 2);
+  if (pasKendala.length) {
+    hasil.push({
+      nada: "perhatian",
+      judul: "Kendala yang sering datang bersamaan",
+      isi: pasKendala.map((p) => `“${p.a}” dengan “${p.b}” (${p.jumlah} responden)`).join("; ") + ". Menangani satu bisa ikut meringankan yang lain.",
+      cara: "struktur data",
+    });
+  }
+
+  // Statistika: penilaian pengajian.
+  const aspek = b.penilaian.filter((p) => p.ringkas.rataRata != null).sort((x, y) => x.ringkas.rataRata! - y.ringkas.rataRata!);
+  if (aspek.length) {
+    const rendah = aspek[0];
+    const tinggi = aspek.at(-1)!;
+    if (rendah.ringkas.rataRata! < 3.5) {
+      hasil.push({
+        nada: "perhatian",
+        judul: `Nilai terendah: “${rendah.label}”`,
+        isi: `Rata-rata ${desimal(rendah.ringkas.rataRata!, 2)} dari 5. Ini prioritas perbaikan pengajian kelompok.`,
+        cara: "statistika",
+      });
+    }
+    if (tinggi.ringkas.rataRata! >= 3.5) {
+      hasil.push({
+        nada: "baik",
+        judul: `Nilai tertinggi: “${tinggi.label}”`,
+        isi: `Rata-rata ${desimal(tinggi.ringkas.rataRata!, 2)} dari 5. Layak dipertahankan.`,
+        cara: "statistika",
+      });
+    }
+  }
+
+  // Statistika: aspek yang paling membedakan kehadiran. Bandingkan persen
+  // hadir rutin antara yang menilai aspek tinggi (4–5) dan rendah (1–2).
+  if (n >= MINIMAL_ANALISIS) {
+    const rutin = (rs: BarisRespons[]) => rs.filter((r) => skor(r) >= 4).length / rs.length;
+    const banding = b.aspek
+      .map((a) => {
+        const kel = (cocok: (v: number) => boolean) =>
+          b.baris.filter((r) => {
+            const v = b.nilaiAspek(r.answers, a.nilai);
+            return v != null && cocok(v) && skor(r) != null;
+          });
+        const tinggi = kel((v) => v >= 4);
+        const rendah = kel((v) => v <= 2);
+        return tinggi.length >= 3 && rendah.length >= 3 ? { label: a.label, tinggi: rutin(tinggi), rendah: rutin(rendah) } : null;
+      })
+      .filter((x): x is { label: string; tinggi: number; rendah: number } => x != null)
+      .sort((x, y) => y.tinggi - y.rendah - (x.tinggi - x.rendah));
+    const atas = banding[0];
+    if (atas && atas.tinggi - atas.rendah >= 0.15) {
+      hasil.push({
+        nada: "saran",
+        judul: `Perbaiki “${atas.label.toLowerCase()}” lebih dulu`,
+        isi: `Yang menilainya baik (4–5): ${persen(atas.tinggi)} hadir rutin; yang menilainya kurang (1–2): ${persen(atas.rendah)}. Aspek ini paling terasa kaitannya dengan kehadiran.`,
+        cara: "statistika",
+      });
+    }
+  }
+
+  // Algoritma: kombinasi waktu terbaik.
+  const waktu = pilihan("waktu_memungkinkan");
+  const menjawabWaktu = waktu.filter((w) => w.length).length;
+  const cakup = cakupanRakus(waktu, 3);
+  if (cakup.length >= 2 && menjawabWaktu) {
+    const dua = cakup[1];
+    hasil.push({
+      nada: "saran",
+      judul: `Pilih waktu “${cakup[0].opsi}” dan “${dua.opsi}”`,
+      isi:
+        `Dua waktu ini bersama-sama menjangkau ${dua.total} dari ${menjawabWaktu} responden (${persen(dua.total / menjawabWaktu)}).` +
+        (cakup[2] ? ` Menambah “${cakup[2].opsi}” menjangkau ${persen(cakup[2].total / menjawabWaktu)}.` : ""),
+      cara: "algoritma",
+    });
+  }
+
+  // Algoritma: format & dukungan prioritas.
+  const format = cari("format_diminati")?.baris.filter((r) => r.jumlah).slice(0, 3) ?? [];
+  if (format.length) {
+    hasil.push({
+      nada: "saran",
+      judul: "Format yang paling diminati",
+      isi: format.map((r, i) => `${i + 1}. ${r.label} (${pr(r.persen)})`).join("; ") + ".",
+      cara: "algoritma",
+    });
+  }
+  const dukungan = cari("dukungan_dibutuhkan")?.baris.filter((r) => r.jumlah).slice(0, 2) ?? [];
+  if (dukungan.length) {
+    hasil.push({
+      nada: "saran",
+      judul: "Dukungan menuju pernikahan yang paling dibutuhkan",
+      isi: dukungan.map((r) => `${r.label} (${pr(r.persen)})`).join(" dan ") + ".",
+      cara: "algoritma",
+    });
+  }
+
+  // Statistika: kesiapan & kenyamanan UNIK/PNKB.
+  if (b.kesiapan?.ringkas.n) {
+    const r = b.kesiapan.ringkas;
+    const siap = b.kesiapan.sebaran[3] + b.kesiapan.sebaran[4];
+    hasil.push({
+      nada: siap / r.n >= 0.5 ? "baik" : "saran",
+      judul: `${persen(siap / r.n)} merasa siap menikah`,
+      isi: `Rata-rata kesiapan ${desimal(r.rataRata!, 2)} dari 5. ${siap} responden memberi nilai 4–5.`,
+      cara: "statistika",
+    });
+  }
+  const unik = cari("kenyamanan_unik_pnkb");
+  if (unik?.n) {
+    const jml = (l: string[]) => unik.baris.filter((r) => l.includes(r.label)).reduce((s, r) => s + r.jumlah, 0);
+    const pernah = unik.n - jml(["Belum pernah ikut"]);
+    const kurang = jml(["Kurang nyaman", "Tidak nyaman"]);
+    const nyaman = jml(["Sangat nyaman", "Nyaman"]);
+    if (pernah >= 3) {
+      hasil.push(
+        kurang / pernah >= 0.3
+          ? {
+              nada: "perhatian",
+              judul: `${persen(kurang / pernah)} kurang nyaman dengan acara UNIK/PNKB`,
+              isi: `Dari ${pernah} responden yang pernah ikut. Pendekatannya mungkin perlu dievaluasi.`,
+              cara: "statistika",
+            }
+          : { nada: "baik", judul: `${persen(nyaman / pernah)} nyaman dengan acara UNIK/PNKB`, isi: `Dari ${pernah} responden yang pernah ikut.`, cara: "statistika" },
+      );
+    }
+  }
+
+  // Struktur data: kesediaan terlibat & kata kunci.
+  const terlibat = cari("kesediaan_terlibat");
+  if (terlibat?.n) {
+    const mau = terlibat.baris.filter((r) => r.label !== "Belum dulu").reduce((s, r) => s + r.jumlah, 0);
+    if (mau) {
+      hasil.push({
+        nada: "baik",
+        judul: `${mau} responden bersedia terlibat`,
+        isi: `Mau jadi panitia atau menyumbang ide (${persen(mau / terlibat.n)}).`,
+        cara: "struktur data",
+      });
+    }
+  }
+  const kata = kataKunci(b.teksBebas, 6);
+  if (kata.length) {
+    hasil.push({
+      nada: "saran",
+      judul: "Kata yang paling sering muncul di jawaban terbuka",
+      isi: kata.map((k) => `${k.kata} (${k.jumlah})`).join(", ") + ".",
+      cara: "struktur data",
+    });
+  }
+
+  // Aturan: pola "jika … maka …".
+  if (n >= MINIMAL_ANALISIS) {
+    const transaksi = b.baris.map((r) => {
+      const a = r.answers;
+      const t: string[] = [];
+      if (a.kegiatan) t.push(`Kegiatan: ${teks(a.kegiatan)}`);
+      if (a.usia) t.push(`Usia: ${teks(a.usia)}`);
+      for (const k of daftar(a.kendala_hadir)) if (k !== LAINNYA) t.push(`Kendala: ${k}`);
+      const s = skor(r);
+      if (s) t.push(s >= 4 ? "Kehadiran: rutin" : s <= 2 ? "Kehadiran: jarang" : "Kehadiran: kadang-kadang");
+      for (const w of daftar(a.waktu_memungkinkan)) t.push(`Waktu: ${w}`);
+      return t;
+    });
+    const awalan = (s: string) => s.split(":")[0];
+    const terpakai = new Set<string>();
+    const aturan = aturanAsosiasi(transaksi, { minJumlah: 3, minConfidence: 0.6, minLift: 1.2 })
+      .filter((r) => awalan(r.jika) !== awalan(r.maka))
+      .filter((r) => !["Waktu", "Kehadiran"].includes(awalan(r.jika)) && !["Kegiatan", "Usia"].includes(awalan(r.maka)))
+      .filter((r) => {
+        const k = [r.jika, r.maka].sort().join("|");
+        if (terpakai.has(k)) return false;
+        terpakai.add(k);
+        return true;
+      })
+      .slice(0, 3);
+    for (const r of aturan) {
+      hasil.push({
+        nada: r.maka === "Kehadiran: jarang" || awalan(r.maka) === "Kendala" ? "perhatian" : "saran",
+        judul: `Jika ${frasa(r.jika)}, maka ${frasa(r.maka)}`,
+        isi: `Berlaku pada ${persen(r.confidence)} (${r.jumlah} responden), ${desimal(r.lift)}× lebih sering dibanding rata-rata.`,
+        cara: "aturan",
+      });
+    }
+  }
+
+  // Statistika: jam ramai & laju jawaban harian.
+  if (b.urut.length >= 5) {
+    const jam = Array.from({ length: 24 }, () => 0);
+    for (const r of b.baris) jam[jamWib(r.created_at)]++;
+    const ramai = jam.indexOf(Math.max(...jam));
+    const hari = new Map<string, number>();
+    for (const r of b.urut) hari.set(hariWib(r.created_at), (hari.get(hariWib(r.created_at)) ?? 0) + 1);
+    const harian = [...hari.values()];
+    const puncak = Math.max(...harian);
+    const akhir = harian.at(-1)!;
+    const melandai = harian.length >= 3 && akhir <= puncak / 3;
+    hasil.push({
+      nada: "saran",
+      judul: `Kirim pengumuman sekitar pukul ${String(ramai).padStart(2, "0")}.00 WIB`,
+      isi:
+        `Jam paling ramai pengisian (${jam[ramai]} jawaban).` +
+        (melandai ? ` Jawaban harian sudah melandai (${akhir} di hari terakhir, puncak ${puncak}); pengingat ulang bisa membantu.` : ""),
+      cara: "statistika",
+    });
+  }
+  return hasil;
+}
