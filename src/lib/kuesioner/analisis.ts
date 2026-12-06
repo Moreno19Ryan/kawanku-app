@@ -56,6 +56,8 @@ export type AnalisisKuesioner = {
   wilayah: { desa: string; jumlah: number }[];
   /** Jawaban terbuka tanpa nama; teks yang sama digabung. */
   teksBebas: { label: string; isi: { teks: string; jumlah: number }[]; total: number }[];
+  /** Keahlian per butir (sudah digabung) & jumlah responden yang mengisi. */
+  keahlian: { isi: { teks: string; jumlah: number }[]; responden: number };
   catatan: Temuan[];
 };
 
@@ -168,6 +170,20 @@ export function gabungTeks(isi: string[]): { teks: string; jumlah: number }[] {
   return [...peta.values()].sort((a, b) => b.jumlah - a.jumlah || a.teks.localeCompare(b.teks));
 }
 
+/**
+ * Keahlian yang diketik responden, dipecah per butir (koma, titik koma,
+ * garis miring, "&", "dan") lalu digabung yang sama (huruf kecil).
+ */
+export function daftarKeahlian(baris: BarisRespons[]): { teks: string; jumlah: number }[] {
+  const butir = baris.flatMap((b) =>
+    teks(b.answers.keahlian)
+      .split(/[,;/&\n]+|\s+dan\s+/i)
+      .map((x) => x.trim())
+      .filter((x) => x.length >= 2),
+  );
+  return gabungTeks(butir.map((x) => x.charAt(0).toUpperCase() + x.slice(1)));
+}
+
 /** Pasangan opsi yang paling sering dipilih bersama (kemunculan bersama). */
 export function pasanganTeratas(pilihan: string[][], batas = 3): { a: string; b: string; jumlah: number }[] {
   const peta = new Map<string, number>();
@@ -221,6 +237,7 @@ export function analisisKuesioner(baris: BarisRespons[]): AnalisisKuesioner {
   const penilaian = (mat?.baris ?? []).map((r) => statSkala(r.nilai, r.label, baris.map((b) => nilaiAspek(b.answers, r.nilai))));
 
   const teksMentah = daftarTeksBebas(baris).filter((s) => s.isi.length);
+  const keahlian = daftarKeahlian(baris);
   const skorHadir = baris.map((b) => SKOR_HADIR[teks(b.answers.frekuensi_hadir)]).filter((v): v is number => v != null);
 
   return {
@@ -238,13 +255,16 @@ export function analisisKuesioner(baris: BarisRespons[]): AnalisisKuesioner {
     penilaian,
     wilayah: [...perDesa.entries()].map(([desa, jumlah]) => ({ desa, jumlah })).sort((a, b) => b.jumlah - a.jumlah),
     teksBebas: teksMentah.map((s) => ({ label: s.label, isi: gabungTeks(s.isi.map((x) => x.teks)), total: s.isi.length })),
+    keahlian: { isi: keahlian, responden: baris.filter((b) => teks(b.answers.keahlian)).length },
     catatan: susunCatatan({
       baris,
       urut,
       pertanyaan,
       penilaian,
       kesiapan,
-      teksBebas: teksMentah.flatMap((s) => s.isi.map((x) => x.teks)),
+      // Keahlian tidak ikut kata kunci (dicatat tersendiri).
+      teksBebas: teksMentah.filter((s) => !s.label.startsWith("Skill")).flatMap((s) => s.isi.map((x) => x.teks)),
+      keahlian,
       nilaiAspek,
       aspek: mat?.baris ?? [],
     }),
@@ -262,6 +282,7 @@ type Bahan = {
   penilaian: StatSkala[];
   kesiapan: StatSkala | null;
   teksBebas: string[];
+  keahlian: { teks: string; jumlah: number }[];
   nilaiAspek: (a: Jawaban, k: string) => number | null;
   aspek: { nilai: string; label: string }[];
 };
@@ -441,10 +462,19 @@ function susunCatatan(b: Bahan): Temuan[] {
       hasil.push({
         nada: "baik",
         judul: `${mau} responden bersedia terlibat`,
-        isi: `Mau jadi panitia atau menyumbang ide (${persen(mau / terlibat.n)}).`,
+        isi: `Mau jadi panitia event muda-mudi atau menyumbang ide (${persen(mau / terlibat.n)}).`,
         cara: "struktur data",
       });
     }
+  }
+  const ahli = b.keahlian.slice(0, 5);
+  if (ahli.length >= 2) {
+    hasil.push({
+      nada: "baik",
+      judul: "Keahlian yang paling banyak dikuasai",
+      isi: ahli.map((k) => `${k.teks} (${k.jumlah})`).join(", ") + ". Bisa jadi bahan menyusun panitia event muda-mudi.",
+      cara: "struktur data",
+    });
   }
   const kata = kataKunci(b.teksBebas, 6);
   if (kata.length) {

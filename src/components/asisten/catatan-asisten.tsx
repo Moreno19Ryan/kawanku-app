@@ -13,9 +13,13 @@ export function CatatanAsisten({
   pengantar,
   kolom = false,
   maks,
+  tampilCara = true,
 }: {
   temuan: Temuan[];
-  pengantar: string;
+  /** Keterangan kecil di bawah judul (dilewati bila kosong). */
+  pengantar?: string;
+  /** Tanda kecil cara hitung di akhir tiap butir. */
+  tampilCara?: boolean;
   /** Tiga kolom berdampingan (laporan mendatar/layar). */
   kolom?: boolean;
   /** Batas butir per kelompok (urutan = prioritas). */
@@ -28,7 +32,7 @@ export function CatatanAsisten({
         <Sparkles className="size-4" aria-hidden />
         Catatan Asisten KawanKu
       </p>
-      <p className="mb-2.5 text-[8pt] text-paper-muted">{pengantar}</p>
+      {pengantar ? <p className="mb-2.5 text-[8pt] text-paper-muted">{pengantar}</p> : <div className="mb-2" />}
       {ada.length === 0 ? (
         <p className="text-[9pt] text-paper-muted">Belum ada catatan; data masih terlalu sedikit.</p>
       ) : (
@@ -45,8 +49,8 @@ export function CatatanAsisten({
                   .slice(0, maks)
                   .map((t) => (
                     <li key={t.judul}>
-                      <span className="font-semibold">{t.judul}.</span> {t.isi}{" "}
-                      <span className="text-[7pt] whitespace-nowrap text-paper-muted">· {t.cara}</span>
+                      <span className="font-semibold">{t.judul}.</span> {t.isi}
+                      {tampilCara && <span className="ml-1 text-[7pt] whitespace-nowrap text-paper-muted">· {t.cara}</span>}
                     </li>
                   ))}
               </ul>
