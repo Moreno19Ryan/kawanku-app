@@ -107,17 +107,22 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   dukungan & suara) supaya bisa dicetak/PDF sekaligus ditayangkan ke
   pemateri, peserta, pengurus, dan panitia lewat tombol "Tampilkan di
   layar" (`TombolLayar`: layar penuh, slide diperbesar, pindah dengan
-  panah). Kop memakai lambang desa saja (`KopDokumen logo="mark"`).
+  panah). Kop memakai logo KMM Bekasi Timur (`logoKustom`).
   Ubin "kemungkinan isian ganda" tidak ditayangkan (urusan internal, ada di
   rekap pengembang); jawaban terbuka dikutip tanpa nama, dan nama orang yang
   ikut tertulis di dalamnya disamarkan jadi "(nama)" (`penyamarNama()`).
-- Pilihan ekspor (`src/lib/kuesioner/cakupan.ts`): cakupan seluruh daerah,
-  satu desa, atau satu kelompok, dan format **laporan biasa** (slide di
-  atas, anonim) atau **laporan lengkap** (`LaporanKuesionerLengkap`,
-  bertanda RAHASIA: rekap per desa & kelompok, setiap pertanyaan, yang
-  bersedia terlibat beserta WhatsApp, jawaban terbuka bernama, dan jawaban
-  per responden) untuk diserahkan ke pengurus kelompok/desa/daerah yang
-  berwenang. Logo laporan lewat `LogoKuesioner` (penyelenggara event).
+- Pilihan ekspor (`src/lib/kuesioner/cakupan.ts`): tingkat **daerah**
+  (otomatis merekap semua desa & kelompok), **desa**, atau **kelompok**,
+  dan format **laporan ringkas** (slide di atas, anonim, judul kop
+  "Laporan Ringkas Hasil Kuesioner") atau **laporan lengkap**
+  (`LaporanKuesionerLengkap`, bertanda RAHASIA: rekap per desa & kelompok,
+  setiap pertanyaan, yang bersedia terlibat beserta nama & WhatsApp,
+  jawaban terbuka dan jawaban per responden **tanpa nama**, hanya
+  desa/kelompok, dengan nama di dalam isian disamarkan) untuk diserahkan ke
+  pengurus kelompok/desa/daerah yang berwenang. Logo laporan: logo KMM
+  Bekasi Timur (`LogoKuesioner`, `public/brand/kmm/`, di atas lencana gelap
+  karena tulisannya putih). Keahlian berejaan beda digabung
+  (`daftarKeahlian()`), isian kosong tidak dikutip di slide.
 - Catatan Asisten di dokumen cetak dikelompokkan menurut makna, bukan nama
   metode: **Perlu perhatian** (merah muda), **Sudah baik** (hijau), **Saran
   langkah** (biru). Tiap butir diberi tanda kecil cara hitungnya. Bentuk

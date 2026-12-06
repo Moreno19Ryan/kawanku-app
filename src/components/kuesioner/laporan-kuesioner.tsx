@@ -132,6 +132,8 @@ function LegendaSkala() {
 // Laporan
 // ---------------------------------------------------------------------
 
+const ISIAN_KOSONG = /^(-+|\.+|tidak ada\.?|belum ada\.?|gak ada|ga ada|tidak|belum|opsional|bingung|apa ya)$/i;
+
 /**
  * Laporan hasil kuesioner berbentuk slide A4 mendatar, berwarna: bisa
  * dicetak/disimpan PDF atau ditampilkan di layar (proyektor) untuk
@@ -141,7 +143,7 @@ function LegendaSkala() {
 export function LaporanKuesioner({
   judul,
   baris,
-  cakupan = "Seluruh Daerah Bekasi Timur",
+  cakupan = "Daerah Bekasi Timur · semua desa & kelompok",
   opsi,
 }: {
   judul: string;
@@ -156,6 +158,8 @@ export function LaporanKuesioner({
   const terwakili = a.totalKelompok ? a.kelompokTerwakili / a.totalKelompok : 0;
   const siap = a.kesiapan?.ringkas.n ? (a.kesiapan.sebaran[3] + a.kesiapan.sebaran[4]) / a.kesiapan.ringkas.n : null;
   const suara = a.teksBebas.find((s) => s.label.startsWith("Satu hal"));
+  // Isian kosong ("-", "Tidak ada") tidak ikut dikutip di layar.
+  const kutipan = suara?.isi.filter((x) => x.teks.trim().length >= 4 && !ISIAN_KOSONG.test(x.teks.trim())) ?? [];
   const nomor = (key: string) => semuaPertanyaan().find((p) => p.key === key)?.no ?? "";
   const TOTAL = 6;
   const sub = `${judul} · ${cakupan} · ${periode} · ${a.n.toLocaleString("id-ID")} responden`;
@@ -190,7 +194,7 @@ export function LaporanKuesioner({
         {/* 1. Ringkasan */}
         <div data-slide className="break-after-page last:break-after-auto [:fullscreen_&]:flex [:fullscreen_&]:h-dvh [:fullscreen_&]:snap-start [:fullscreen_&]:items-center [:fullscreen_&]:justify-center">
           <section className="mx-auto flex h-[210mm] w-[297mm] shrink-0 flex-col gap-[5mm] overflow-hidden bg-paper px-[11mm] py-[9mm] text-paper-fg shadow-sm [zoom:var(--skala,1)] print:shadow-none">
-            <KopDokumen judul="Hasil Kuesioner" keterangan={`${judul} · ${cakupan} · ${periode}`} logoKustom={<LogoKuesioner tinggi={52} />} />
+            <KopDokumen judul="Laporan Ringkas Hasil Kuesioner" keterangan={`${judul} · ${cakupan} · ${periode}`} logoKustom={<LogoKuesioner tinggi={52} />} />
             <div className="grid grid-cols-5 gap-[3mm]">
               <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={`dari ${a.jumlahDesa} desa`} />
               <Ubin
@@ -318,9 +322,9 @@ export function LaporanKuesioner({
             ket={`${suara?.total ?? 0} jawaban terbuka, dikutip tanpa nama (nama yang tertulis disamarkan); yang sama digabung`}
             className="flex-1"
           >
-            {suara?.isi.length ? (
+            {kutipan.length ? (
               <ul className="columns-3 gap-[4mm] text-[10.5pt] leading-snug">
-                {suara.isi.slice(0, 18).map((x) => (
+                {kutipan.slice(0, 18).map((x) => (
                   <li key={x.teks} className="mb-[3mm] break-inside-avoid rounded-[2mm] bg-paper-aksen-soft px-[3.5mm] py-[2.2mm]">
                     &ldquo;{x.teks.length > 160 ? `${x.teks.slice(0, 157).trimEnd()}…` : x.teks}&rdquo;
                     {x.jumlah > 1 && <span className="ml-1 text-[8.5pt] font-semibold text-paper-aksen">{x.jumlah}×</span>}

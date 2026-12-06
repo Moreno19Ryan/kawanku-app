@@ -7,21 +7,26 @@ import { namaDesa, namaKelompok, terapkanFilter, type BarisRespons } from "./rek
 import { BERSEDIA_TERLIBAT, semuaPertanyaan, type Jawaban } from "./usia-mandiri";
 
 export type FormatLaporan = "ringkas" | "lengkap";
-export type Cakupan = { desa?: string; kelompok?: string; format: FormatLaporan };
+export type TingkatLaporan = "daerah" | "desa" | "kelompok";
+/** Daerah = seluruh desa & kelompok; desa/kelompok hanya berlaku bila wilayahnya sudah dipilih. */
+export type Cakupan = { tingkat: TingkatLaporan; desa?: string; kelompok?: string; format: FormatLaporan };
 
 const satu = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
 
 /** Parameter URL → cakupan yang sah (nilai tak dikenal diabaikan). */
 export function bacaCakupan(p: Record<string, string | string[] | undefined>): Cakupan {
+  const t = satu(p.tingkat);
   const desa = satu(p.desa);
-  const desaSah = desa && PILIHAN_DESA.includes(desa) && desa !== DESA_LAINNYA ? desa : undefined;
   const kelompok = satu(p.kelompok);
-  const kelompokSah = desaSah && kelompok && kelompokDesa(desaSah).includes(kelompok) ? kelompok : undefined;
-  return { desa: desaSah, kelompok: kelompokSah, format: satu(p.format) === "lengkap" ? "lengkap" : "ringkas" };
+  // Tanpa `tingkat` (tautan lama): disimpulkan dari wilayah yang diisi.
+  const tingkat: TingkatLaporan = t === "daerah" || t === "desa" || t === "kelompok" ? t : kelompok ? "kelompok" : desa ? "desa" : "daerah";
+  const desaSah = tingkat !== "daerah" && desa && PILIHAN_DESA.includes(desa) && desa !== DESA_LAINNYA ? desa : undefined;
+  const kelompokSah = tingkat === "kelompok" && desaSah && kelompok && kelompokDesa(desaSah).includes(kelompok) ? kelompok : undefined;
+  return { tingkat, desa: desaSah, kelompok: kelompokSah, format: satu(p.format) === "lengkap" ? "lengkap" : "ringkas" };
 }
 
 export function judulCakupan(c: Cakupan): string {
-  if (!c.desa) return "Seluruh Daerah Bekasi Timur";
+  if (!c.desa) return "Daerah Bekasi Timur · semua desa & kelompok";
   return c.kelompok ? `Desa ${c.desa} · ${c.kelompok}` : c.desa === DESA_BOARDING ? c.desa : `Desa ${c.desa}`;
 }
 
@@ -97,14 +102,14 @@ export function rekapPerWilayah(baris: BarisRespons[]): { desa: BarisWilayah; ke
     }));
 }
 
-export type KolomResponden = { no: string; label: string; ambil: (a: Jawaban) => string };
+export type KolomResponden = { no: string; label: string; ambil: (a: Jawaban) => string; /** isian bebas (perlu disamarkan) */ teks?: boolean };
 
 /** Kolom tabel per responden, dibentuk dari daftar pertanyaan (ikut bila pertanyaan bertambah). */
 export function kolomResponden(): KolomResponden[] {
   const kolom: KolomResponden[] = [];
   for (const p of semuaPertanyaan()) {
-    // Nama tampil di kolom sendiri; jawaban panjang sudah ada di bagian Jawaban terbuka.
-    if (p.key === "nama" || (p.jenis === "teks" && p.panjang)) continue;
+    // Nama & WhatsApp tidak ditampilkan per responden; jawaban panjang sudah ada di bagian Jawaban terbuka.
+    if (p.key === "nama" || p.key === "whatsapp" || (p.jenis === "teks" && p.panjang)) continue;
     if (p.jenis === "matriks") {
       kolom.push({
         no: p.no,
@@ -120,9 +125,10 @@ export function kolomResponden(): KolomResponden[] {
           const lain = teks(a[`${p.key}_lainnya`]);
           return v.map((x) => (p.lainnya && x === p.lainnya && lain ? `Lainnya: ${lain}` : x)).join("; ");
         },
+        teks: Boolean(p.lainnya),
       });
     } else {
-      kolom.push({ no: p.no, label: p.label, ambil: (a) => teks(a[p.key]) });
+      kolom.push({ no: p.no, label: p.label, ambil: (a) => teks(a[p.key]), teks: p.jenis === "teks" });
     }
   }
   return kolom;

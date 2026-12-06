@@ -18,9 +18,11 @@ export const metadata: Metadata = {
 
 /**
  * Ekspor laporan hasil kuesioner event (di luar layout admin), hanya
- * pengembang. Pilihan: cakupan desa/kelompok dan format
+ * pengembang. Pilihan: tingkat (daerah = semua desa & kelompok, desa,
+ * kelompok) dan format
  * - ringkas: slide A4 mendatar, angka gabungan, bisa ditayangkan;
- * - lengkap: rincian per wilayah & per responden (rahasia, ada nama & WA).
+ * - lengkap: rincian per wilayah & per responden (rahasia; nama & WA hanya
+ *   untuk yang bersedia terlibat).
  */
 export default function CetakKuesionerPage({ params, searchParams }: PageProps<"/cetak/kuesioner/[slug]">) {
   return (
@@ -65,14 +67,30 @@ async function Lembar({
 
 function PilihEkspor({ c }: { c: Cakupan }) {
   const pilihanKelompok = c.desa ? kelompokDesa(c.desa) : [];
+  const perluDesa = c.tingkat !== "daerah" && !c.desa;
+  const perluKelompok = c.tingkat === "kelompok" && pilihanKelompok.length > 0 && !c.kelompok;
   return (
     <section className="mx-auto w-full max-w-[297mm] rounded-card bg-surface p-4 text-fg shadow-[0_1px_2px_rgb(0_0_0/0.04)] print:hidden">
       <p className="mb-2 text-sm font-semibold">Pilihan ekspor</p>
-      <FormOtomatis className="grid gap-2 sm:grid-cols-3">
+      <FormOtomatis className="grid gap-2 sm:grid-cols-4">
+        <label className="text-xs text-muted">
+          Tingkat
+          <select name="tingkat" defaultValue={c.tingkat} className={`${INPUT_CLASS} mt-1 w-full`}>
+            <option value="daerah">Daerah (semua desa & kelompok)</option>
+            <option value="desa">Desa</option>
+            <option value="kelompok">Kelompok</option>
+          </select>
+        </label>
         <label className="text-xs text-muted">
           Desa
-          <select name="desa" defaultValue={c.desa ?? ""} className={`${INPUT_CLASS} mt-1 w-full`}>
-            <option value="">Seluruh Daerah Bekasi Timur</option>
+          <select
+            key={`desa-${c.tingkat}`}
+            name="desa"
+            defaultValue={c.desa ?? ""}
+            disabled={c.tingkat === "daerah"}
+            className={`${INPUT_CLASS} mt-1 w-full`}
+          >
+            <option value="">{c.tingkat === "daerah" ? "Semua desa" : "Pilih desa"}</option>
             {PILIHAN_DESA.filter((d) => d !== DESA_LAINNYA).map((d) => (
               <option key={d} value={d}>
                 {d === DESA_BOARDING ? d : `Desa ${d}`}
@@ -83,13 +101,15 @@ function PilihEkspor({ c }: { c: Cakupan }) {
         <label className="text-xs text-muted">
           Kelompok
           <select
-            key={c.desa ?? "-"}
+            key={`kelompok-${c.tingkat}-${c.desa ?? "-"}`}
             name="kelompok"
             defaultValue={c.kelompok ?? ""}
-            disabled={!pilihanKelompok.length}
+            disabled={c.tingkat !== "kelompok" || !pilihanKelompok.length}
             className={`${INPUT_CLASS} mt-1 w-full`}
           >
-            <option value="">{c.desa ? "Semua kelompok" : "Pilih desa dulu"}</option>
+            <option value="">
+              {c.tingkat !== "kelompok" ? "Semua kelompok" : c.desa ? "Pilih kelompok" : "Pilih desa dulu"}
+            </option>
             {pilihanKelompok.map((k) => (
               <option key={k} value={k}>
                 {k}
@@ -100,11 +120,17 @@ function PilihEkspor({ c }: { c: Cakupan }) {
         <label className="text-xs text-muted">
           Format
           <select name="format" defaultValue={c.format} className={`${INPUT_CLASS} mt-1 w-full`}>
-            <option value="ringkas">Laporan biasa (slide, anonim, bisa ditayangkan)</option>
-            <option value="lengkap">Laporan lengkap terperinci (rahasia: nama, WA, per orang)</option>
+            <option value="ringkas">Laporan ringkas (slide, anonim, bisa ditayangkan)</option>
+            <option value="lengkap">Laporan lengkap terperinci (rahasia, per orang)</option>
           </select>
         </label>
       </FormOtomatis>
+      {(perluDesa || perluKelompok) && (
+        <p className="mt-2 text-xs text-muted">
+          {perluDesa ? "Silakan pilih desa." : "Silakan pilih kelompok."} Sementara ini laporan menampilkan{" "}
+          {perluDesa ? "seluruh daerah" : "seluruh kelompok di desa ini"}.
+        </p>
+      )}
     </section>
   );
 }

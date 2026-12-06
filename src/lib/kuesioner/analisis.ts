@@ -178,11 +178,29 @@ export function daftarKeahlian(baris: BarisRespons[]): { teks: string; jumlah: n
   const butir = baris.flatMap((b) =>
     teks(b.answers.keahlian)
       .split(/[,;/&\n]+|\s+dan\s+/i)
-      .map((x) => x.trim())
-      .filter((x) => x.length >= 2),
+      .map((x) => x.trim().replace(/[.!]+$/, ""))
+      .filter((x) => x.length >= 2 && !BUKAN_KEAHLIAN.test(x))
+      .map((x) => SAMA_KEAHLIAN[x.toLowerCase()] ?? x),
   );
   return gabungTeks(butir.map((x) => x.charAt(0).toUpperCase() + x.slice(1)));
 }
+
+/** Ejaan berbeda untuk keahlian yang sama (huruf kecil → bentuk baku). */
+const SAMA_KEAHLIAN: Record<string, string> = {
+  memasak: "Masak",
+  design: "Desain",
+  "design grafis": "Desain grafis",
+  "edit video": "Editing video",
+  "video editing": "Editing video",
+  "editing video": "Editing video",
+  english: "Bahasa Inggris",
+  "bahasa inggris": "Bahasa Inggris",
+  photography: "Fotografi",
+  fotografer: "Fotografi",
+  "master of ceremony": "MC",
+};
+/** Isian kosong/candaan yang bukan keahlian. */
+const BUKAN_KEAHLIAN = /^(-+|tidak ada|belum ada|tidak tahu|gak tau|ga tau|makan|tidur|rebahan)$/i;
 
 /** Sapaan yang biasanya diikuti nama orang. */
 const SAPAAN = "mas|mbak|mba|kak|ka|bang|abang|teh|aa|akh|ukh|ukhti|akhi|pak|bapak|bu|ibu|ust|ustadz|ustaz|ustadzah|ustazah|om|tante|dek|adik"

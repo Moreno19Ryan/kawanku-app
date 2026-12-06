@@ -4,7 +4,7 @@ import { TombolCetak } from "@/components/absensi/tombol-cetak";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
 import { LATAR_NADA, nadaSkala, Ubin, type Nada } from "@/components/dokumen/warna";
 import { LogoKuesioner } from "@/components/kuesioner/logo-kuesioner";
-import { analisisKuesioner, type OpsiAnalisis, type TabelPertanyaan } from "@/lib/kuesioner/analisis";
+import { analisisKuesioner, penyamarNama, type OpsiAnalisis, type TabelPertanyaan } from "@/lib/kuesioner/analisis";
 import { kolomResponden, rekapPerWilayah, type BarisWilayah } from "@/lib/kuesioner/cakupan";
 import { daftarTeksBebas, daftarTerlibat, namaDesa, namaKelompok, tandaGanda, type BarisRespons } from "@/lib/kuesioner/rekap";
 import { desimal } from "@/lib/matematika/statistik";
@@ -77,7 +77,9 @@ function TabelOpsiKecil({ t }: { t: TabelPertanyaan }) {
 
 /**
  * Laporan kuesioner LENGKAP (rahasia): rincian per desa/kelompok dan per
- * responden, termasuk nama & nomor WhatsApp yang bersedia terlibat. Untuk
+ * responden. Nama & nomor WhatsApp hanya untuk yang bersedia terlibat;
+ * jawaban terbuka & per responden hanya bertanda desa/kelompok (nama yang
+ * tertulis di dalam jawaban ikut disamarkan). Untuk
  * diserahkan ke pengurus berwenang (kelompok, desa, daerah) sebagai bahan
  * evaluasi; hanya pengembang yang bisa membukanya (/cetak/kuesioner).
  */
@@ -99,6 +101,7 @@ export function LaporanKuesionerLengkap({
   const teksBebas = daftarTeksBebas(baris).filter((s) => s.isi.length);
   const ganda = tandaGanda(baris);
   const kolom = kolomResponden();
+  const samar = penyamarNama(opsi?.namaDikenal ?? baris.map((b) => String(b.answers.nama ?? "")));
   const peta = new Map(baris.map((b) => [b.id, b]));
   const keahlianDari = (id: string) => String(peta.get(id)?.answers.keahlian ?? "");
   const rataNilai = (() => {
@@ -110,7 +113,7 @@ export function LaporanKuesionerLengkap({
     (x, y) =>
       namaDesa(x.answers).localeCompare(namaDesa(y.answers)) ||
       namaKelompok(x.answers).localeCompare(namaKelompok(y.answers), "id", { numeric: true }) ||
-      String(x.answers.nama ?? "").localeCompare(String(y.answers.nama ?? "")),
+      x.created_at.localeCompare(y.created_at),
   );
 
   return (
@@ -118,7 +121,8 @@ export function LaporanKuesionerLengkap({
       <style>{`@page { size: A4 landscape; margin: 10mm; }`}</style>
       <div className="mx-auto flex w-full max-w-[297mm] flex-wrap items-center justify-between gap-3 print:hidden">
         <p className="text-sm text-paper-muted">
-          Laporan lengkap memuat nama dan nomor WhatsApp. Serahkan hanya kepada pengurus yang berwenang.
+          Laporan lengkap memuat nama dan nomor WhatsApp responden yang bersedia terlibat. Serahkan hanya kepada pengurus
+          yang berwenang.
         </p>
         <TombolCetak />
       </div>
@@ -132,9 +136,9 @@ export function LaporanKuesionerLengkap({
         <p className="mt-[4mm] flex items-start gap-2 rounded-[2mm] border border-paper-bahaya/40 bg-paper-bahaya-soft px-[4mm] py-[2.5mm] text-[8.5pt] text-paper-bahaya">
           <Lock className="mt-px size-3.5 shrink-0" aria-hidden />
           <span>
-            <b>RAHASIA.</b> Memuat nama, jawaban per orang, dan nomor WhatsApp responden yang bersedia terlibat. Hanya untuk
-            bahan evaluasi pengurus yang berwenang; mohon tidak disebarkan, ditampilkan di layar, atau dipakai untuk
-            membandingkan perorangan.
+            <b>RAHASIA.</b> Memuat jawaban per orang serta nama dan nomor WhatsApp responden yang bersedia terlibat. Jawaban
+            terbuka dan per responden hanya ditandai desa/kelompok. Hanya untuk bahan evaluasi pengurus yang berwenang;
+            mohon tidak disebarkan, ditampilkan di layar, atau dipakai untuk membandingkan perorangan.
           </span>
         </p>
 
@@ -267,9 +271,8 @@ export function LaporanKuesionerLengkap({
                     const b = peta.get(x.id);
                     return (
                       <tr key={x.id} className="break-inside-avoid">
-                        <td className={`${TD} w-[45mm] font-medium`}>{x.nama || "–"}</td>
-                        <td className={`${TD} w-[45mm] text-paper-muted`}>{b ? `${namaDesa(b.answers)} · ${namaKelompok(b.answers)}` : ""}</td>
-                        <td className={TD}>{x.teks}</td>
+                        <td className={`${TD} w-[50mm] text-paper-muted`}>{b ? `${namaDesa(b.answers)} · ${namaKelompok(b.answers)}` : ""}</td>
+                        <td className={TD}>{samar(x.teks)}</td>
                       </tr>
                     );
                   })}
@@ -284,29 +287,27 @@ export function LaporanKuesionerLengkap({
         <Judul>6. Jawaban per responden</Judul>
         <p className="mb-[2mm] text-[7.5pt] text-paper-muted">
           Nomor kolom = nomor pertanyaan:{" "}
-          {kolom.map((k) => `${k.no}. ${k.label}`).join(" · ")}. Tanda * = kemungkinan isian ganda.
+          {kolom.map((k) => `${k.no}. ${k.label}`).join(" · ")}. Tanda * = kemungkinan isian ganda. Nama tidak
+          ditampilkan.
         </p>
         <table className="w-full border-collapse text-[6.8pt] leading-snug">
           <thead>
             <tr>
               <th className={TH}>No</th>
-              <th className={TH}>Nama</th>
               <th className={TH}>Desa · Kelompok</th>
               {kolom.map((k) => (
                 <th key={k.no} className={TH}>
                   {k.no}
                 </th>
               ))}
-              <th className={TH}>WhatsApp</th>
               <th className={TH}>Dikirim</th>
             </tr>
           </thead>
           <tbody>
             {urut.map((b, i) => (
               <tr key={b.id} className="break-inside-avoid odd:bg-paper-muted/5">
-                <td className={`${TD} tabular-nums`}>{i + 1}</td>
-                <td className={`${TD} font-medium`}>
-                  {String(b.answers.nama ?? "")}
+                <td className={`${TD} tabular-nums`}>
+                  {i + 1}
                   {ganda.has(b.id) ? " *" : ""}
                 </td>
                 <td className={TD}>
@@ -314,19 +315,30 @@ export function LaporanKuesionerLengkap({
                 </td>
                 {kolom.map((k) => (
                   <td key={k.no} className={TD}>
-                    {k.ambil(b.answers) || "–"}
+                    {(k.teks ? samar(k.ambil(b.answers)) : k.ambil(b.answers)) || "–"}
                   </td>
                 ))}
-                <td className={`${TD} tabular-nums`}>{String(b.answers.whatsapp ?? "") || "–"}</td>
                 <td className={`${TD} tabular-nums whitespace-nowrap`}>{jam(b.created_at)}</td>
               </tr>
             ))}
           </tbody>
         </table>
 
-        <footer className="mt-[6mm] flex items-end justify-between gap-4 border-t border-paper-muted/30 pt-[2mm] text-[7.5pt] text-paper-muted break-inside-avoid">
-          <p>Persentase dihitung dari responden yang menjawab pertanyaan itu; responden mengisi sukarela.</p>
-          <p className="text-right">Disusun otomatis oleh KawanKu · {tanggalJam(new Date().toISOString())}</p>
+        <footer className="mt-[8mm] grid grid-cols-[1fr_auto] items-end gap-[6mm] rounded-[2.5mm] bg-paper-aksen-soft px-[5mm] py-[3.5mm] break-inside-avoid">
+          <div>
+            <p className="text-[11pt] font-semibold text-paper-aksen">
+              Alhamdulillah Jazakumullahu Khoiro kepada seluruh muda-mudi yang sudah mengisi.
+            </p>
+            <p className="mt-[1mm] text-[7.5pt] leading-snug text-paper-muted">
+              Persentase dari responden yang menjawab pertanyaan itu; responden mengisi sukarela. Nama dalam jawaban terbuka
+              disamarkan. Warna: hijau baik, biru cukup/netral, oranye perlu perhatian, merah perlu tindakan.
+            </p>
+          </div>
+          <p className="text-right text-[7.5pt] whitespace-nowrap text-paper-muted">
+            Disusun otomatis oleh KawanKu
+            <br />
+            {tanggalJam(new Date().toISOString())}
+          </p>
         </footer>
       </article>
     </div>
