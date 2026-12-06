@@ -109,7 +109,15 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   layar" (`TombolLayar`: layar penuh, slide diperbesar, pindah dengan
   panah). Kop memakai lambang desa saja (`KopDokumen logo="mark"`).
   Ubin "kemungkinan isian ganda" tidak ditayangkan (urusan internal, ada di
-  rekap pengembang); jawaban terbuka dikutip tanpa nama.
+  rekap pengembang); jawaban terbuka dikutip tanpa nama, dan nama orang yang
+  ikut tertulis di dalamnya disamarkan jadi "(nama)" (`penyamarNama()`).
+- Pilihan ekspor (`src/lib/kuesioner/cakupan.ts`): cakupan seluruh daerah,
+  satu desa, atau satu kelompok, dan format **laporan biasa** (slide di
+  atas, anonim) atau **laporan lengkap** (`LaporanKuesionerLengkap`,
+  bertanda RAHASIA: rekap per desa & kelompok, setiap pertanyaan, yang
+  bersedia terlibat beserta WhatsApp, jawaban terbuka bernama, dan jawaban
+  per responden) untuk diserahkan ke pengurus kelompok/desa/daerah yang
+  berwenang. Logo laporan lewat `LogoKuesioner` (penyelenggara event).
 - Catatan Asisten di dokumen cetak dikelompokkan menurut makna, bukan nama
   metode: **Perlu perhatian** (merah muda), **Sudah baik** (hijau), **Saran
   langkah** (biru). Tiap butir diberi tanda kecil cara hitungnya. Bentuk

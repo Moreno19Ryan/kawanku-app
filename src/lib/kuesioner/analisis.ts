@@ -11,7 +11,7 @@
  *   perbandingan antarkelompok responden;
  * - aturan: "jika A maka B" (support, confidence, lift).
  */
-import { TOTAL_KELOMPOK } from "@/config/wilayah-bekasi-timur";
+import { DESA_BEKASI_TIMUR, TOTAL_KELOMPOK } from "@/config/wilayah-bekasi-timur";
 import type { Temuan } from "@/lib/asisten/catatan";
 import { aturanAsosiasi, cakupanRakus } from "@/lib/matematika/logika";
 import { desimal, ringkas, selangWilson, type Ringkasan } from "@/lib/matematika/statistik";
@@ -184,6 +184,38 @@ export function daftarKeahlian(baris: BarisRespons[]): { teks: string; jumlah: n
   return gabungTeks(butir.map((x) => x.charAt(0).toUpperCase() + x.slice(1)));
 }
 
+/** Sapaan yang biasanya diikuti nama orang. */
+const SAPAAN = "mas|mbak|mba|kak|ka|bang|abang|teh|aa|akh|ukh|ukhti|akhi|pak|bapak|bu|ibu|ust|ustadz|ustaz|ustadzah|ustazah|om|tante|dek|adik"
+  .split("|")
+  .map((s) => `[${s[0].toUpperCase()}${s[0]}]${s.slice(1)}`)
+  .join("|");
+/** Bagian nama yang juga nama wilayah/kata umum: tidak disamarkan sendirian. */
+const BUKAN_NAMA = new Set(
+  [...DESA_BEKASI_TIMUR.flatMap((d) => d.nama.toLowerCase().split(" ")), "desa", "kelompok", "yang", "dan", "untuk", "dengan", "muda", "mudi"],
+);
+/** Huruf pembentuk kata (termasuk huruf beraksen & apostrof dalam nama). */
+const HURUF = "A-Za-zÀ-ÖØ-öø-ÿ'";
+
+/**
+ * Penyamar nama di jawaban terbuka: kata yang sama dengan bagian nama
+ * responden (≥ 3 huruf) dan kata sesudah sapaan ("Mas Budi") diganti
+ * "(nama)". Sengaja condong menyamarkan berlebih daripada membocorkan.
+ */
+export function penyamarNama(nama: string[]): (t: string) => string {
+  const kata = new Set<string>();
+  for (const n of nama) {
+    for (const k of n.toLowerCase().split(/[^a-zà-öø-ÿ']+/)) if (k.length >= 3 && !BUKAN_NAMA.has(k)) kata.add(k);
+  }
+  const daftarKata = [...kata].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const reNama = daftarKata.length ? new RegExp(`(?<![${HURUF}])(?:${daftarKata.join("|")})(?![${HURUF}])`, "giu") : null;
+  const reSapaan = new RegExp(`(?<![${HURUF}])(${SAPAAN})\\.?\\s+[A-ZÀ-Ö][${HURUF}]+`, "gu");
+  return (t) => {
+    let h = t.replace(reSapaan, (_, s: string) => `${s} (nama)`);
+    if (reNama) h = h.replace(reNama, "(nama)");
+    return h.replace(/\(nama\)(\s+\(nama\))+/g, "(nama)");
+  };
+}
+
 /** Pasangan opsi yang paling sering dipilih bersama (kemunculan bersama). */
 export function pasanganTeratas(pilihan: string[][], batas = 3): { a: string; b: string; jumlah: number }[] {
   const peta = new Map<string, number>();
@@ -210,8 +242,16 @@ export function pasanganTeratas(pilihan: string[][], batas = 3): { a: string; b:
 // Analisis utama
 // ---------------------------------------------------------------------
 
-export function analisisKuesioner(baris: BarisRespons[]): AnalisisKuesioner {
+export type OpsiAnalisis = {
+  /** Jumlah kelompok dalam cakupan laporan (bawaan: seluruh daerah). */
+  totalKelompok?: number;
+  /** Nama responden yang disamarkan bila muncul di jawaban terbuka (bawaan: nama di `baris`). */
+  namaDikenal?: string[];
+};
+
+export function analisisKuesioner(baris: BarisRespons[], opsi: OpsiAnalisis = {}): AnalisisKuesioner {
   const n = baris.length;
+  const samar = penyamarNama(opsi.namaDikenal ?? baris.map((b) => teks(b.answers.nama)));
   const urut = [...baris].sort((a, b) => a.created_at.localeCompare(b.created_at));
   const semuaOpsi = pertanyaanOpsi();
   const profil = semuaOpsi.filter((p) => PROFIL.has(p.key)).map((p) => tabel(baris, p));
@@ -246,7 +286,7 @@ export function analisisKuesioner(baris: BarisRespons[]): AnalisisKuesioner {
     terakhir: urut.at(-1)?.created_at ?? null,
     jumlahDesa: perDesa.size,
     kelompokTerwakili: kelompok.size,
-    totalKelompok: TOTAL_KELOMPOK,
+    totalKelompok: opsi.totalKelompok ?? TOTAL_KELOMPOK,
     kemungkinanGanda: tandaGanda(baris).size,
     hadirRutin: skorHadir.length ? skorHadir.filter((s) => s >= 4).length / skorHadir.length : null,
     profil,
@@ -254,8 +294,8 @@ export function analisisKuesioner(baris: BarisRespons[]): AnalisisKuesioner {
     kesiapan,
     penilaian,
     wilayah: [...perDesa.entries()].map(([desa, jumlah]) => ({ desa, jumlah })).sort((a, b) => b.jumlah - a.jumlah),
-    teksBebas: teksMentah.map((s) => ({ label: s.label, isi: gabungTeks(s.isi.map((x) => x.teks)), total: s.isi.length })),
-    keahlian: { isi: keahlian, responden: baris.filter((b) => teks(b.answers.keahlian)).length },
+    teksBebas: teksMentah.map((s) => ({ label: s.label, isi: gabungTeks(s.isi.map((x) => samar(x.teks))), total: s.isi.length })),
+    keahlian: { isi: keahlian.map((k) => ({ ...k, teks: samar(k.teks) })), responden: baris.filter((b) => teks(b.answers.keahlian)).length },
     catatan: susunCatatan({
       baris,
       urut,
@@ -263,7 +303,7 @@ export function analisisKuesioner(baris: BarisRespons[]): AnalisisKuesioner {
       penilaian,
       kesiapan,
       // Keahlian tidak ikut kata kunci (dicatat tersendiri).
-      teksBebas: teksMentah.filter((s) => !s.label.startsWith("Skill")).flatMap((s) => s.isi.map((x) => x.teks)),
+      teksBebas: teksMentah.filter((s) => !s.label.startsWith("Skill")).flatMap((s) => s.isi.map((x) => samar(x.teks))),
       keahlian,
       nilaiAspek,
       aspek: mat?.baris ?? [],

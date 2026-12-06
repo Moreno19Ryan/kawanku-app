@@ -315,7 +315,7 @@ src/
     cetak/kartu/        # lembar cetak kartu QR (A4, tanpa navigasi)
     cetak/rekap/        # lembar cetak rekap absensi (KopDokumen, A4)
     cetak/laporan/      # laporan bulanan kehadiran & kegiatan (KopDokumen, A4)
-    cetak/kuesioner/    # laporan hasil kuesioner event: slide A4 mendatar + "Tampilkan di layar" (angka gabungan, hanya pengembang)
+    cetak/kuesioner/    # laporan kuesioner event, hanya pengembang: pilih desa/kelompok; biasa (slide anonim + "Tampilkan di layar") atau lengkap (rahasia)
     cetak/akun/         # slip info masuk akun generus (alamat + QR, username, aturan PIN)
     api/rekap/          # GET ekspor rekap absensi (CSV)
     api/notifikasi/kirim/ # POST dari database (pg_net): kirim Web Push pengingat

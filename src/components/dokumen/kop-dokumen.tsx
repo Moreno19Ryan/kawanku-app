@@ -8,6 +8,8 @@ type KopDokumenProps = {
   hitamPutih?: boolean;
   /** `horizontal` (bawaan) = lambang + nama desa; `mark` = lambang saja. */
   logo?: "horizontal" | "mark";
+  /** Logo penyelenggara lain (mis. event kuesioner) menggantikan logo desa. */
+  logoKustom?: React.ReactNode;
 };
 
 /**
@@ -15,14 +17,16 @@ type KopDokumenProps = {
  * daftar jamaah, dan dokumen lain yang dicetak/diekspor. Logo desa horizontal
  * di kiri atas (tinggi 40–48 px). Dirancang untuk latar kertas putih.
  */
-export function KopDokumen({ judul, keterangan, hitamPutih, logo = "horizontal" }: KopDokumenProps) {
+export function KopDokumen({ judul, keterangan, hitamPutih, logo = "horizontal", logoKustom }: KopDokumenProps) {
   return (
     <header className="flex flex-col gap-4 border-b-2 border-paper-fg pb-4 text-paper-fg sm:flex-row sm:items-center sm:justify-between print:flex-row print:items-center print:justify-between">
-      <LogoDesa
-        variant={logo}
-        height={logo === "mark" ? 52 : 44}
-        tone={hitamPutih ? "grayscale" : "light"}
-      />
+      {logoKustom ?? (
+        <LogoDesa
+          variant={logo}
+          height={logo === "mark" ? 52 : 44}
+          tone={hitamPutih ? "grayscale" : "light"}
+        />
+      )}
       <div className="sm:text-right print:text-right">
         <h1 className="text-lg font-bold leading-tight">{judul}</h1>
         {keterangan ? (
