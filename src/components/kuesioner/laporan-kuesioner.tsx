@@ -4,8 +4,9 @@ import { LogoDesa } from "@/components/brand/logo-desa";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
 import { TombolLayar } from "@/components/dokumen/tombol-layar";
 import { Batang, LATAR_NADA, nadaSkala, Ubin, type Nada } from "@/components/dokumen/warna";
-import { analisisKuesioner, MINIMAL_ANALISIS, type StatSkala, type TabelPertanyaan } from "@/lib/kuesioner/analisis";
+import { analisisKuesioner, type StatSkala, type TabelPertanyaan } from "@/lib/kuesioner/analisis";
 import type { BarisRespons } from "@/lib/kuesioner/rekap";
+import { semuaPertanyaan } from "@/lib/kuesioner/usia-mandiri";
 import { desimal } from "@/lib/matematika/statistik";
 import { tanggalJam } from "@/lib/waktu";
 
@@ -17,7 +18,7 @@ const tgl = (iso: string) =>
 const NADA_OPSI: Record<string, Record<string, Nada>> = {
   frekuensi_hadir: { "Hampir selalu": "baik", Sering: "baik", "Kadang-kadang": "cukup", Jarang: "waspada", "Hampir tidak pernah": "bahaya" },
   kenyamanan_unik_pnkb: { "Sangat nyaman": "baik", Nyaman: "baik", "Biasa saja": "cukup", "Kurang nyaman": "waspada", "Tidak nyaman": "bahaya" },
-  kesediaan_terlibat: { "Mau jadi panitia": "baik", "Mau menyumbang ide": "baik" },
+  kesediaan_terlibat: { "Mau jadi panitia event muda-mudi": "baik", "Mau menyumbang ide": "baik" },
 };
 /** Pertanyaan yang semua pilihannya berupa masalah (oranye), kecuali yang dikecualikan. */
 const OPSI_MASALAH: Record<string, string[]> = {
@@ -144,6 +145,7 @@ export function LaporanKuesioner({ judul, baris }: { judul: string; baris: Baris
   const cakupan = a.totalKelompok ? a.kelompokTerwakili / a.totalKelompok : 0;
   const siap = a.kesiapan?.ringkas.n ? (a.kesiapan.sebaran[3] + a.kesiapan.sebaran[4]) / a.kesiapan.ringkas.n : null;
   const suara = a.teksBebas.find((s) => s.label.startsWith("Satu hal"));
+  const nomor = (key: string) => semuaPertanyaan().find((p) => p.key === key)?.no ?? "";
   const TOTAL = 5;
   const sub = `${judul} · ${periode} · ${a.n.toLocaleString("id-ID")} responden`;
 
@@ -231,12 +233,7 @@ export function LaporanKuesioner({ judul, baris }: { judul: string; baris: Baris
 
         {/* 2. Catatan Asisten */}
         <Slide judul="Catatan Asisten KawanKu" sub={sub} no={2} total={TOTAL}>
-          <CatatanAsisten
-            kolom
-            maks={5}
-            temuan={a.catatan}
-            pengantar={`Dihitung otomatis dari jawaban yang masuk, tanpa layanan AI berbayar. Pola “jika … maka …” baru tampil setelah minimal ${MINIMAL_ANALISIS} jawaban. Ini bahan pertimbangan; keputusan tetap di tangan pengurus.`}
-          />
+          <CatatanAsisten kolom maks={5} tampilCara={false} temuan={a.catatan} />
         </Slide>
 
         {/* 3. Kehadiran */}
@@ -283,9 +280,21 @@ export function LaporanKuesioner({ judul, baris }: { judul: string; baris: Baris
           <div className="grid min-h-0 flex-1 grid-cols-2 gap-[4mm]">
             <div className="flex min-h-0 flex-col gap-[4mm]">
               {panelOpsi("dukungan_dibutuhkan")}
+              {a.keahlian.isi.length > 0 && (
+                <Panel judul={`${nomor("keahlian")}. Skill / keahlian yang dikuasai`} ket={`${a.keahlian.responden} responden mengisi; yang sama digabung`}>
+                  <ul className="flex flex-wrap gap-[2mm] text-[10pt]">
+                    {a.keahlian.isi.slice(0, 14).map((k) => (
+                      <li key={k.teks} className="rounded-full bg-paper-baik-soft px-[3mm] py-[1mm]">
+                        {k.teks}
+                        {k.jumlah > 1 && <span className="ml-1 text-[8pt] font-semibold text-paper-baik">{k.jumlah}×</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              )}
               {panelOpsi("kesediaan_terlibat")}
             </div>
-            <Panel judul="16. Satu hal yang paling ingin diubah" ket={`${suara?.total ?? 0} jawaban terbuka, dikutip tanpa nama; yang sama digabung`}>
+            <Panel judul={`${nomor("satu_perubahan")}. Satu hal yang paling ingin diubah`} ket={`${suara?.total ?? 0} jawaban terbuka, dikutip tanpa nama; yang sama digabung`}>
               {suara?.isi.length ? (
                 <ul className="columns-2 gap-[4mm] text-[11pt] leading-snug">
                   {suara.isi.slice(0, 12).map((x) => (

@@ -119,6 +119,7 @@ export function daftarTerlibat(baris: BarisRespons[]) {
 export function daftarTeksBebas(baris: BarisRespons[]) {
   const sumber: { key: string; label: string }[] = [
     { key: "satu_perubahan", label: "Satu hal yang ingin diubah" },
+    { key: "keahlian", label: "Skill / keahlian yang dikuasai" },
     ...LANGKAH.flatMap((l) => l.pertanyaan)
       .filter((p) => p.jenis === "banyak" && p.lainnya)
       .map((p) => ({ key: `${(p as { key: string }).key}_lainnya`, label: `${(p as { label: string }).label} (lainnya)` })),

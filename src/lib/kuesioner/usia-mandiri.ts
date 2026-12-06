@@ -11,7 +11,7 @@
 import { DESA_BOARDING, DESA_LAINNYA, PILIHAN_DESA, kelompokDesa } from "@/config/wilayah-bekasi-timur";
 
 export const SLUG_USIA_MANDIRI = "kuesioner-usia-mandiri-2026-12";
-export const VERSI_KUESIONER = 1;
+export const VERSI_KUESIONER = 2;
 /** Kiriman yang selesai lebih cepat dari ini dianggap tidak wajar (bot). */
 export const MINIMAL_DETIK_PENGISIAN = 40;
 
@@ -129,7 +129,7 @@ export const LANGKAH: Langkah[] = [
           "Materi karier, finansial & keluarga",
           "Olahraga/komunitas hobi",
           "Kelas terpisah dari pelajar",
-          "Kajian rutin yang mendalam",
+          "Mangkulan materi yang mendalam",
         ),
       },
       {
@@ -212,16 +212,25 @@ export const LANGKAH: Langkah[] = [
     judul: "Peran & suara",
     pertanyaan: [
       {
+        jenis: "teks",
+        key: "keahlian",
+        no: "15",
+        label: "Skill / keahlian yang kamu kuasai",
+        wajib: false,
+        max: 200,
+        placeholder: "Contoh: desain, editing video, MC, masak (opsional)",
+      },
+      {
         jenis: "pilihan",
         key: "kesediaan_terlibat",
-        no: "15",
+        no: "16",
         label: "Mau ikut terlibat membuat kegiatan muda-mudi lebih baik?",
-        opsi: opsi("Mau jadi panitia", "Mau menyumbang ide", "Belum dulu"),
+        opsi: opsi("Mau jadi panitia event muda-mudi", "Mau menyumbang ide", "Belum dulu"),
       },
       {
         jenis: "teks",
         key: "satu_perubahan",
-        no: "16",
+        no: "17",
         label: "Satu hal yang paling ingin kamu ubah dari kegiatan muda-mudi?",
         wajib: false,
         max: 500,
@@ -232,7 +241,7 @@ export const LANGKAH: Langkah[] = [
   },
 ];
 
-export const BERSEDIA_TERLIBAT = ["Mau jadi panitia", "Mau menyumbang ide"];
+export const BERSEDIA_TERLIBAT = ["Mau jadi panitia event muda-mudi", "Mau menyumbang ide"];
 export const TERIMA_KASIH_SUB = "Jawabanmu sudah tercatat.";
 
 export type Jawaban = Record<string, unknown>;
