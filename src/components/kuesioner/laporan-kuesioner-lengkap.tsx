@@ -311,7 +311,7 @@ export function LaporanKuesionerLengkap({
             </p>
           ))}
 
-        <footer className="mt-[8mm] grid grid-cols-[1fr_auto] items-end gap-[6mm] rounded-[2.5mm] bg-paper-aksen-soft px-[5mm] py-[3.5mm] break-inside-avoid">
+        <footer className="mt-[8mm] grid grid-cols-[1fr_auto] items-center gap-[6mm] rounded-[2.5mm] bg-paper-aksen-soft px-[5mm] py-[3.5mm] break-inside-avoid">
           <div>
             <p className="text-[11pt] font-semibold text-paper-aksen">
               Alhamdulillah Jazakumullahu Khoiro kepada seluruh muda-mudi yang sudah mengisi.
@@ -321,11 +321,12 @@ export function LaporanKuesionerLengkap({
               disamarkan. Warna: hijau baik, biru cukup/netral, oranye perlu perhatian, merah perlu tindakan.
             </p>
           </div>
-          <p className="text-right text-[7.5pt] whitespace-nowrap text-paper-muted">
-            Disusun otomatis oleh KawanKu
-            <br />
-            {tanggalJam(new Date().toISOString())}
-          </p>
+          <div className="flex flex-col items-end gap-[1.5mm] text-right">
+            <LogoKuesioner tinggi={24} />
+            <p className="text-[7pt] whitespace-nowrap text-paper-muted">
+              Disusun otomatis oleh KawanKu · {tanggalJam(new Date().toISOString())}
+            </p>
+          </div>
         </footer>
       </article>
     </div>

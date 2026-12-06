@@ -111,6 +111,27 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   Ubin "kemungkinan isian ganda" tidak ditayangkan (urusan internal, ada di
   rekap pengembang); jawaban terbuka dikutip tanpa nama, dan nama orang yang
   ikut tertulis di dalamnya disamarkan jadi "(nama)" (`penyamarNama()`).
+- Metode Catatan Asisten kuesioner (dimutakhirkan 6 Des 2026 dengan 166
+  jawaban nyata; tetap statistika dasar & algoritma, tanpa aljabar linear):
+  - **Importance–Performance Analysis** (Martilla & James) dengan
+    kepentingan *turunan*: keterkaitan nilai tiap aspek pengajian dengan
+    kehadiran (korelasi peringkat Spearman) × rata-rata nilainya; kuadran
+    dibagi median → "Prioritas perbaikan" (keterkaitan tinggi, nilai rendah)
+    dan "Pertahankan".
+  - **Segmentasi**: yang *kadang-kadang hadir* dibandingkan dengan yang
+    rutin (uji eksak Fisher) → kendala khas, waktu yang menjangkau mereka
+    (TURF rakus), format favorit. Juga yang *belum siap menikah* → tantangan
+    & dukungan yang paling dibutuhkan.
+  - **TURF** (total unduplicated reach) untuk waktu dan pasangan format.
+  - **Analisis tematik** jawaban terbuka berbasis kamus
+    (`src/lib/kuesioner/tema.ts`), menggantikan hitung kata satu per satu.
+  - Pola "jika … maka …" kini diuji **Fisher + koreksi Benjamini–Hochberg**
+    (`aturanAsosiasi`, `maksQ: 0,1`), juga di Asisten kehadiran, supaya pola
+    kebetulan tersaring. Alat di `src/lib/matematika/statistik.ts`
+    (`korelasiSpearman`, `ujiFisher`, `koreksiBH`, `koefisienPhi`, `kekuatan`).
+  - Saran jam pengumuman hanya muncul bila pengisian tersebar ≥ 2 hari.
+  - Slide Catatan Asisten memuat 4 butir teratas per kolom; laporan lengkap
+    memuat semuanya.
 - Pilihan ekspor (`src/lib/kuesioner/cakupan.ts`): tingkat **daerah**
   (otomatis merekap semua desa & kelompok), **desa**, atau **kelompok**,
   dan format **laporan ringkas** (slide di atas, anonim, judul kop

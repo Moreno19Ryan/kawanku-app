@@ -54,7 +54,7 @@ export function polaKehadiranRendah(l: Laporan) {
     if (b.kategori) t.push(`Kategori: ${b.kategori}`);
     return t;
   });
-  return aturanAsosiasi(transaksi, { minJumlah: 3, minConfidence: 0.5, minLift: 1.3 })
+  return aturanAsosiasi(transaksi, { minJumlah: 3, minConfidence: 0.5, minLift: 1.3, maksQ: 0.1 })
     .filter((r) => r.maka === "Kehadiran: rendah" && !r.jika.startsWith("Kehadiran"))
     .slice(0, 3);
 }
