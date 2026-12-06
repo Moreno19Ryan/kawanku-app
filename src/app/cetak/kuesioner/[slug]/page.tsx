@@ -12,12 +12,12 @@ export const metadata: Metadata = {
 };
 
 /**
- * Laporan hasil kuesioner event (A4 tegak, di luar layout admin), hanya
+ * Laporan hasil kuesioner event (slide A4 mendatar, di luar layout admin), hanya
  * pengembang. Isinya angka gabungan; tanpa nama & nomor WhatsApp.
  */
 export default function CetakKuesionerPage({ params }: PageProps<"/cetak/kuesioner/[slug]">) {
   return (
-    <div className="min-h-dvh bg-paper px-gutter py-8 text-paper-fg print:p-0">
+    <div className="min-h-dvh bg-paper-muted/15 px-gutter py-8 text-paper-fg print:bg-paper print:p-0">
       <Suspense fallback={<p className="text-sm">Menyiapkan laporan…</p>}>
         <Lembar params={params} />
       </Suspense>

@@ -102,7 +102,14 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   `/cetak/kuesioner/[slug]` (hanya pengembang, tombol "Laporan PDF" di
   `/dev/event/[slug]`). Hanya angka gabungan; nama & WhatsApp tidak pernah
   keluar dari modul ini. Pola "jika … maka …" dan perbandingan baru tampil
-  setelah minimal 10 jawaban (`MINIMAL_ANALISIS`).
+  setelah minimal 10 jawaban (`MINIMAL_ANALISIS`). Bentuknya 5 slide A4
+  mendatar (ringkasan, Catatan Asisten, kehadiran, penilaian & kesiapan,
+  dukungan & suara) supaya bisa dicetak/PDF sekaligus ditayangkan ke
+  pemateri, peserta, pengurus, dan panitia lewat tombol "Tampilkan di
+  layar" (`TombolLayar`: layar penuh, slide diperbesar, pindah dengan
+  panah). Kop memakai lambang desa saja (`KopDokumen logo="mark"`).
+  Ubin "kemungkinan isian ganda" tidak ditayangkan (urusan internal, ada di
+  rekap pengembang); jawaban terbuka dikutip tanpa nama.
 - Catatan Asisten di dokumen cetak dikelompokkan menurut makna, bukan nama
   metode: **Perlu perhatian** (merah muda), **Sudah baik** (hijau), **Saran
   langkah** (biru). Tiap butir diberi tanda kecil cara hitungnya. Bentuk

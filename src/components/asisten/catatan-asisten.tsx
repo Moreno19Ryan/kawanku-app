@@ -8,10 +8,22 @@ const KELOMPOK: { nada: NadaCatatan; judul: string; Ikon: LucideIcon; kotak: str
 ];
 
 /** Kotak "Catatan Asisten KawanKu" untuk dokumen cetak (A4, latar kertas). */
-export function CatatanAsisten({ temuan, pengantar }: { temuan: Temuan[]; pengantar: string }) {
+export function CatatanAsisten({
+  temuan,
+  pengantar,
+  kolom = false,
+  maks,
+}: {
+  temuan: Temuan[];
+  pengantar: string;
+  /** Tiga kolom berdampingan (laporan mendatar/layar). */
+  kolom?: boolean;
+  /** Batas butir per kelompok (urutan = prioritas). */
+  maks?: number;
+}) {
   const ada = KELOMPOK.filter((k) => temuan.some((t) => t.nada === k.nada));
   return (
-    <section className="rounded-[2mm] border border-paper-aksen/40 px-4 py-3">
+    <section className={`rounded-[2mm] border border-paper-aksen/40 px-4 py-3 ${kolom ? "flex h-full flex-col" : ""}`}>
       <p className="flex items-center gap-1.5 text-[11pt] font-semibold text-paper-aksen">
         <Sparkles className="size-4" aria-hidden />
         Catatan Asisten KawanKu
@@ -20,16 +32,17 @@ export function CatatanAsisten({ temuan, pengantar }: { temuan: Temuan[]; pengan
       {ada.length === 0 ? (
         <p className="text-[9pt] text-paper-muted">Belum ada catatan; data masih terlalu sedikit.</p>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className={kolom ? "grid flex-1 grid-cols-3 gap-3" : "flex flex-col gap-2"}>
           {ada.map(({ nada, judul, Ikon, kotak, kepala }) => (
-            <div key={nada} className={`rounded-[2mm] px-3 py-2 break-inside-avoid ${kotak}`}>
-              <p className={`mb-1 flex items-center gap-1.5 text-[9.5pt] font-semibold ${kepala}`}>
+            <div key={nada} className={`rounded-[2mm] break-inside-avoid ${kolom ? "px-4 py-3" : "px-3 py-2"} ${kotak}`}>
+              <p className={`mb-1 flex items-center gap-1.5 font-semibold ${kolom ? "text-[12pt]" : "text-[9.5pt]"} ${kepala}`}>
                 <Ikon className="size-3.5" aria-hidden />
                 {judul}
               </p>
-              <ul className="list-disc space-y-1 pl-5 text-[8.5pt] leading-snug text-paper-fg">
+              <ul className={`list-disc pl-5 leading-snug text-paper-fg ${kolom ? "space-y-2 text-[10pt]" : "space-y-1 text-[8.5pt]"}`}>
                 {temuan
                   .filter((t) => t.nada === nada)
+                  .slice(0, maks)
                   .map((t) => (
                     <li key={t.judul}>
                       <span className="font-semibold">{t.judul}.</span> {t.isi}{" "}

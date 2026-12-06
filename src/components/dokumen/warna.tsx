@@ -57,9 +57,9 @@ const GARIS_UBIN: Record<Nada, string> = {
 };
 
 /** Batang persentase mendatar. */
-export function Batang({ persen, nada = "netral" }: { persen: number; nada?: Nada }) {
+export function Batang({ persen, nada = "netral", tebal = false }: { persen: number; nada?: Nada; tebal?: boolean }) {
   return (
-    <span className="block h-[2.2mm] w-full rounded-full bg-paper-muted/15">
+    <span className={`block ${tebal ? "h-[3.4mm]" : "h-[2.2mm]"} w-full rounded-full bg-paper-muted/15`}>
       <span className={`block h-full rounded-full ${ISI_BATANG[nada]}`} style={{ width: `${Math.max(0, Math.min(100, persen))}%` }} />
     </span>
   );

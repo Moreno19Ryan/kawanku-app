@@ -441,7 +441,7 @@ function susunCatatan(b: Bahan): Temuan[] {
       hasil.push({
         nada: "baik",
         judul: `${mau} responden bersedia terlibat`,
-        isi: `Mau jadi panitia atau menyumbang ide (${persen(mau / terlibat.n)}). Kontaknya ada di halaman rekap pengembang.`,
+        isi: `Mau jadi panitia atau menyumbang ide (${persen(mau / terlibat.n)}).`,
         cara: "struktur data",
       });
     }

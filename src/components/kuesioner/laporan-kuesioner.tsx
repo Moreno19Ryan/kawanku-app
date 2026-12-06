@@ -1,6 +1,8 @@
 import { CatatanAsisten } from "@/components/asisten/catatan-asisten";
 import { TombolCetak } from "@/components/absensi/tombol-cetak";
+import { LogoDesa } from "@/components/brand/logo-desa";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
+import { TombolLayar } from "@/components/dokumen/tombol-layar";
 import { Batang, LATAR_NADA, nadaSkala, Ubin, type Nada } from "@/components/dokumen/warna";
 import { analisisKuesioner, MINIMAL_ANALISIS, type StatSkala, type TabelPertanyaan } from "@/lib/kuesioner/analisis";
 import type { BarisRespons } from "@/lib/kuesioner/rekap";
@@ -16,7 +18,6 @@ const NADA_OPSI: Record<string, Record<string, Nada>> = {
   frekuensi_hadir: { "Hampir selalu": "baik", Sering: "baik", "Kadang-kadang": "cukup", Jarang: "waspada", "Hampir tidak pernah": "bahaya" },
   kenyamanan_unik_pnkb: { "Sangat nyaman": "baik", Nyaman: "baik", "Biasa saja": "cukup", "Kurang nyaman": "waspada", "Tidak nyaman": "bahaya" },
   kesediaan_terlibat: { "Mau jadi panitia": "baik", "Mau menyumbang ide": "baik" },
-  kesiapan_diri: {},
 };
 /** Pertanyaan yang semua pilihannya berupa masalah (oranye), kecuali yang dikecualikan. */
 const OPSI_MASALAH: Record<string, string[]> = {
@@ -29,248 +30,289 @@ function nadaOpsi(key: string, label: string): Nada {
   return NADA_OPSI[key]?.[label] ?? "netral";
 }
 
-function Judul({ children }: { children: React.ReactNode }) {
-  return <h2 className="break-after-avoid border-l-[1.5mm] border-paper-aksen pl-2 text-[12pt] font-bold text-paper-aksen">{children}</h2>;
-}
+/** Warna segmen sebaran nilai 1..5 (merah → hijau). */
+const SEGMEN = ["bg-paper-bahaya", "bg-paper-waspada", "bg-paper-muted/50", "bg-paper-aksen", "bg-paper-baik"];
 
-function TabelOpsi({ t, ci = true }: { t: TabelPertanyaan; ci?: boolean }) {
+// ---------------------------------------------------------------------
+// Kerangka slide (A4 mendatar 297 × 210 mm; di layar penuh diperbesar)
+// ---------------------------------------------------------------------
+
+function Slide({ judul, sub, no, total, children }: { judul: string; sub: string; no: number; total: number; children: React.ReactNode }) {
   return (
-    <section className="break-inside-avoid">
-      <h3 className="text-[10pt] font-semibold">
-        {t.no}. {t.label}
-      </h3>
-      <p className="mb-1 text-[8pt] text-paper-muted">
-        {t.n} responden menjawab{t.jenis === "banyak" ? ` · pilihan ganda${t.petunjuk ? ` (${t.petunjuk.toLowerCase()})` : ""}, total bisa lebih dari 100%` : ""}
-      </p>
-      <table className="w-full border-collapse text-[9pt]">
-        <thead>
-          <tr className="border-y-2 border-paper-aksen text-left text-paper-aksen">
-            <th className="py-1 pr-2">Pilihan</th>
-            <th className="w-[12mm] py-1 pr-2 text-right">Jumlah</th>
-            <th className="w-[12mm] py-1 pr-2 text-right">%</th>
-            <th className="w-[34mm] py-1 pr-2" aria-label="Grafik" />
-            {ci && <th className="w-[26mm] py-1 text-right">Selang 95%</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {t.baris.map((r) => (
-            <tr key={r.label} className="border-b border-paper-muted/25">
-              <td className="py-0.5 pr-2">{r.label}</td>
-              <td className="py-0.5 pr-2 text-right tabular-nums">{r.jumlah}</td>
-              <td className="py-0.5 pr-2 text-right font-semibold tabular-nums">{desimal(r.persen)}%</td>
-              <td className="py-0.5 pr-2">
-                <Batang persen={r.persen} nada={nadaOpsi(t.key, r.label)} />
-              </td>
-              {ci && (
-                <td className="py-0.5 text-right text-[8pt] tabular-nums text-paper-muted">
-                  {r.bawah == null || t.n < 5 ? "–" : `${pr(r.bawah)}–${pr(r.atas)}`}
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+    <div data-slide className="break-after-page last:break-after-auto [:fullscreen_&]:flex [:fullscreen_&]:h-dvh [:fullscreen_&]:snap-start [:fullscreen_&]:items-center [:fullscreen_&]:justify-center">
+      <section className="mx-auto flex h-[210mm] w-[297mm] shrink-0 flex-col overflow-hidden bg-paper px-[11mm] py-[9mm] text-paper-fg shadow-sm [zoom:var(--skala,1)] print:shadow-none">
+        <header className="mb-[5mm] flex items-center gap-3 border-b-2 border-paper-aksen pb-[3mm]">
+          <LogoDesa variant="mark" height={34} tone="light" />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[18pt] leading-tight font-bold text-paper-aksen">{judul}</h2>
+            <p className="text-[8.5pt] text-paper-muted">{sub}</p>
+          </div>
+          <p className="text-[8pt] text-paper-muted tabular-nums">
+            {no}/{total}
+          </p>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col gap-[4mm]">{children}</div>
+      </section>
+    </div>
   );
 }
 
-function TabelSkala({ baris, kepala }: { baris: StatSkala[]; kepala: string }) {
+function Panel({ judul, ket, children, className = "" }: { judul: string; ket?: string; children: React.ReactNode; className?: string }) {
   return (
-    <table className="w-full border-collapse text-[9pt]">
-      <thead>
-        <tr className="border-y-2 border-paper-aksen text-left text-paper-aksen">
-          <th className="py-1 pr-2">{kepala}</th>
-          <th className="py-1 pr-2 text-right">n</th>
-          <th className="py-1 pr-2 text-right">Rata-rata</th>
-          <th className="py-1 pr-2 text-right">Nilai tengah</th>
-          <th className="py-1 text-right">Sebaran 1 · 2 · 3 · 4 · 5</th>
-        </tr>
-      </thead>
-      <tbody>
-        {baris.map((s) => {
-          const r = s.ringkas;
-          return (
-            <tr key={s.key} className="border-b border-paper-muted/25">
-              <td className="py-1 pr-2">{s.label}</td>
-              <td className="py-1 pr-2 text-right tabular-nums">{r.n}</td>
-              <td className="py-1 pr-2 text-right">
-                {r.rataRata == null ? (
-                  "–"
-                ) : (
-                  <span className={`rounded-full px-1.5 py-px font-semibold tabular-nums ${LATAR_NADA[nadaSkala(r.rataRata)]}`}>
-                    {desimal(r.rataRata, 2)}
-                  </span>
-                )}
-              </td>
-              <td className="py-1 pr-2 text-right tabular-nums">{r.median ?? "–"}</td>
-              <td className="py-1 text-right text-[8pt] tabular-nums text-paper-muted">{s.sebaran.join(" · ")}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <div className={`flex min-h-0 flex-col rounded-[2.5mm] border border-paper-muted/30 px-[4mm] py-[3mm] ${className}`}>
+      <p className="text-[12pt] leading-snug font-semibold">{judul}</p>
+      {ket ? <p className="mb-[2.5mm] text-[8.5pt] text-paper-muted">{ket}</p> : <div className="mb-[1.5mm]" />}
+      <div className="min-h-0 flex-1">{children}</div>
+    </div>
   );
 }
+
+/** Grafik batang mendatar ringkas untuk satu pertanyaan pilihan. */
+function GrafikOpsi({ t, maks = 8 }: { t: TabelPertanyaan; maks?: number }) {
+  const baris = t.baris.filter((r) => r.jumlah > 0 || t.jenis === "pilihan").slice(0, maks);
+  return (
+    <ul className="flex flex-col gap-[2.6mm] text-[10.5pt]">
+      {baris.map((r) => (
+        <li key={r.label} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_17mm] items-center gap-2">
+          <span className="truncate" title={r.label}>
+            {r.label}
+          </span>
+          <Batang tebal persen={r.persen} nada={nadaOpsi(t.key, r.label)} />
+          <span className="text-right font-semibold tabular-nums">
+            {desimal(r.persen)}%<span className="ml-1 text-[8pt] font-normal text-paper-muted">{r.jumlah}</span>
+          </span>
+        </li>
+      ))}
+      {baris.length === 0 && <li className="text-paper-muted">Belum ada jawaban.</li>}
+    </ul>
+  );
+}
+
+const ketOpsi = (t: TabelPertanyaan) => `${t.n} menjawab${t.jenis === "banyak" ? " · boleh lebih dari satu pilihan" : ""}`;
+
+/** Satu baris skala 1–5: rata-rata berwarna + sebaran bertumpuk. */
+function BarisSkala({ s }: { s: StatSkala }) {
+  const n = s.ringkas.n || 1;
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_16mm_55mm] items-center gap-2 text-[10.5pt]">
+      <span className="leading-snug">{s.label}</span>
+      <span className="text-right">
+        {s.ringkas.rataRata == null ? (
+          "–"
+        ) : (
+          <span className={`rounded-full px-1.5 py-px font-semibold tabular-nums ${LATAR_NADA[nadaSkala(s.ringkas.rataRata)]}`}>
+            {desimal(s.ringkas.rataRata, 2)}
+          </span>
+        )}
+      </span>
+      <span className="flex h-[4mm] overflow-hidden rounded-full bg-paper-muted/15">
+        {s.sebaran.map((j, i) => (
+          <span key={i} className={`${SEGMEN[i]} h-full`} style={{ width: `${(j / n) * 100}%` }} title={`Nilai ${i + 1}: ${j}`} />
+        ))}
+      </span>
+    </li>
+  );
+}
+
+function LegendaSkala() {
+  return (
+    <p className="mt-[3mm] flex flex-wrap items-center gap-x-3 text-[8.5pt] text-paper-muted">
+      {["1", "2", "3", "4", "5"].map((v, i) => (
+        <span key={v} className="inline-flex items-center gap-1">
+          <span className={`inline-block size-[2.2mm] rounded-full ${SEGMEN[i]}`} aria-hidden />
+          nilai {v}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Laporan
+// ---------------------------------------------------------------------
 
 /**
- * Isi laporan hasil kuesioner (A4, berwarna): angka gabungan + Catatan
- * Asisten KawanKu. Tanpa nama & nomor WhatsApp. Dipakai /cetak/kuesioner/[slug].
+ * Laporan hasil kuesioner berbentuk slide A4 mendatar, berwarna: bisa
+ * dicetak/disimpan PDF atau ditampilkan di layar (proyektor) untuk
+ * pemateri, peserta, pengurus, dan panitia. Hanya angka gabungan; tanpa
+ * nama & nomor WhatsApp. Dipakai /cetak/kuesioner/[slug].
  */
 export function LaporanKuesioner({ judul, baris }: { judul: string; baris: BarisRespons[] }) {
   const a = analisisKuesioner(baris);
   const periode = a.pertama && a.terakhir ? (tgl(a.pertama) === tgl(a.terakhir) ? tgl(a.pertama) : `${tgl(a.pertama)} – ${tgl(a.terakhir)}`) : "belum ada jawaban";
-  const bagianB = a.pertanyaan.filter((t) => ["frekuensi_hadir", "kendala_hadir", "waktu_memungkinkan", "format_diminati"].includes(t.key));
-  const bagianC = a.pertanyaan.filter((t) => ["target_menikah", "tantangan_menikah", "dukungan_dibutuhkan", "kenyamanan_unik_pnkb"].includes(t.key));
-  const bagianD = a.pertanyaan.filter((t) => !bagianB.includes(t) && !bagianC.includes(t));
+  const t = (key: string) => a.pertanyaan.find((x) => x.key === key) ?? a.profil.find((x) => x.key === key);
   const cakupan = a.totalKelompok ? a.kelompokTerwakili / a.totalKelompok : 0;
+  const siap = a.kesiapan?.ringkas.n ? (a.kesiapan.sebaran[3] + a.kesiapan.sebaran[4]) / a.kesiapan.ringkas.n : null;
+  const suara = a.teksBebas.find((s) => s.label.startsWith("Satu hal"));
+  const TOTAL = 5;
+  const sub = `${judul} · ${periode} · ${a.n.toLocaleString("id-ID")} responden`;
+
+  const panelOpsi = (key: string, maks?: number) => {
+    const x = t(key);
+    return x ? (
+      <Panel judul={`${x.no}. ${x.label}`} ket={ketOpsi(x)}>
+        <GrafikOpsi t={x} maks={maks} />
+      </Panel>
+    ) : null;
+  };
 
   return (
-    <div className="mx-auto flex max-w-[190mm] flex-col gap-6 print:max-w-none">
-      <style>{`@page { size: A4 portrait; margin: 12mm; }`}</style>
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <div className="flex flex-col gap-6">
+      <style>{`@page { size: A4 landscape; margin: 0; }`}</style>
+      <div className="mx-auto flex w-full max-w-[297mm] flex-wrap items-center justify-between gap-3 print:hidden">
         <p className="text-sm text-paper-muted">
-          Pratinjau cetak. Pilih &ldquo;Simpan sebagai PDF&rdquo; di jendela cetak untuk membuat PDF.
+          Pratinjau 5 slide A4 mendatar. &ldquo;Tampilkan di layar&rdquo; untuk proyektor (pindah slide dengan tombol panah,
+          keluar dengan Esc), atau &ldquo;Cetak&rdquo; lalu &ldquo;Simpan sebagai PDF&rdquo;.
         </p>
-        <TombolCetak />
+        <div className="flex gap-2">
+          <TombolLayar target="slide-kuesioner" />
+          <TombolCetak />
+        </div>
       </div>
 
-      <article className="flex flex-col gap-5 bg-paper text-[10pt] text-paper-fg">
-        <KopDokumen judul="Laporan Hasil Kuesioner" keterangan={`${judul} · ${periode}`} />
-
-        <p className="text-[8.5pt] leading-snug text-paper-muted">
-          Laporan ini hanya memuat angka gabungan. Nama, nomor WhatsApp, dan jawaban per orang tidak ditampilkan, sesuai
-          janji di halaman pembuka kuesioner. Persentase dihitung dari responden yang menjawab pertanyaan tersebut.
-          Warna: hijau = baik, biru = netral/cukup, oranye = perlu perhatian, merah = perlu tindakan.
-        </p>
-
-        <section className="grid grid-cols-2 gap-2 sm:grid-cols-4 print:grid-cols-4">
-          <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={`dari ${a.jumlahDesa} desa`} />
-          <Ubin
-            label="Hadir rutin"
-            nilai={a.hadirRutin == null ? "–" : pr(a.hadirRutin)}
-            nada={a.hadirRutin == null ? "netral" : a.hadirRutin >= 0.6 ? "baik" : a.hadirRutin >= 0.4 ? "waspada" : "bahaya"}
-            ket="hampir selalu atau sering"
-          />
-          <Ubin
-            label="Kelompok terwakili"
-            nilai={`${a.kelompokTerwakili}/${a.totalKelompok}`}
-            nada={cakupan >= 0.75 ? "baik" : cakupan >= 0.4 ? "cukup" : "waspada"}
-            ket={`${Math.round(cakupan * 100)}% kelompok`}
-          />
-          <Ubin
-            label="Kemungkinan isian ganda"
-            nilai={a.kemungkinanGanda}
-            nada={a.kemungkinanGanda ? "waspada" : "baik"}
-            ket={a.kemungkinanGanda ? "periksa di rekap" : "tidak ada"}
-          />
-        </section>
-
-        <CatatanAsisten
-          temuan={a.catatan}
-          pengantar={`Dihitung otomatis dari jawaban yang masuk. Pola “jika … maka …” dan perbandingan baru tampil setelah minimal ${MINIMAL_ANALISIS} jawaban, supaya tidak menyimpulkan dari data yang terlalu sedikit. Ini bahan pertimbangan, keputusan tetap di tangan pengurus.`}
-        />
-
-        <section className="flex flex-col gap-3">
-          <Judul>A. Profil responden</Judul>
-          {a.wilayah.length > 0 && (
-            <section className="break-inside-avoid">
-              <h3 className="mb-1 text-[10pt] font-semibold">Asal desa</h3>
-              <table className="w-full border-collapse text-[9pt]">
-                <tbody>
-                  {a.wilayah.map((w) => (
-                    <tr key={w.desa} className="border-b border-paper-muted/25">
-                      <td className="py-0.5 pr-2">{w.desa}</td>
-                      <td className="w-[12mm] py-0.5 pr-2 text-right tabular-nums">{w.jumlah}</td>
-                      <td className="w-[12mm] py-0.5 pr-2 text-right tabular-nums">{a.n ? desimal((w.jumlah / a.n) * 100) : 0}%</td>
-                      <td className="w-[60mm] py-0.5">
-                        <Batang persen={a.n ? (w.jumlah / a.n) * 100 : 0} />
-                      </td>
-                    </tr>
+      <div
+        id="slide-kuesioner"
+        className="flex flex-col gap-6 overflow-x-auto print:block print:gap-0 print:overflow-visible [&:fullscreen]:snap-y [&:fullscreen]:snap-mandatory [&:fullscreen]:gap-0 [&:fullscreen]:overflow-y-auto [&:fullscreen]:bg-paper-fg"
+      >
+        {/* 1. Ringkasan */}
+        <div data-slide className="break-after-page last:break-after-auto [:fullscreen_&]:flex [:fullscreen_&]:h-dvh [:fullscreen_&]:snap-start [:fullscreen_&]:items-center [:fullscreen_&]:justify-center">
+          <section className="mx-auto flex h-[210mm] w-[297mm] shrink-0 flex-col gap-[5mm] overflow-hidden bg-paper px-[11mm] py-[9mm] text-paper-fg shadow-sm [zoom:var(--skala,1)] print:shadow-none">
+            <KopDokumen judul="Hasil Kuesioner" keterangan={`${judul} · ${periode}`} logo="mark" />
+            <div className="grid grid-cols-5 gap-[3mm]">
+              <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={`dari ${a.jumlahDesa} desa`} />
+              <Ubin
+                label="Kelompok terwakili"
+                nilai={`${a.kelompokTerwakili}/${a.totalKelompok}`}
+                nada={cakupan >= 0.75 ? "baik" : cakupan >= 0.4 ? "cukup" : "waspada"}
+                ket={`${Math.round(cakupan * 100)}% kelompok`}
+              />
+              <Ubin
+                label="Hadir rutin"
+                nilai={pr(a.hadirRutin)}
+                nada={a.hadirRutin == null ? "netral" : a.hadirRutin >= 0.6 ? "baik" : a.hadirRutin >= 0.4 ? "waspada" : "bahaya"}
+                ket="hampir selalu atau sering"
+              />
+              <Ubin
+                label="Rata-rata penilaian pengajian"
+                nilai={(() => {
+                  const r = a.penilaian.map((p) => p.ringkas.rataRata).filter((v): v is number => v != null);
+                  return r.length ? desimal(r.reduce((x, y) => x + y, 0) / r.length, 2) : "–";
+                })()}
+                nada={nadaSkala(
+                  (() => {
+                    const r = a.penilaian.map((p) => p.ringkas.rataRata).filter((v): v is number => v != null);
+                    return r.length ? r.reduce((x, y) => x + y, 0) / r.length : null;
+                  })(),
+                )}
+                ket="dari 5, empat aspek"
+              />
+              <Ubin label="Merasa siap menikah" nilai={pr(siap)} nada={siap == null ? "netral" : siap >= 0.5 ? "baik" : "cukup"} ket="nilai 4–5 dari 5" />
+            </div>
+            <div className="grid min-h-0 flex-1 grid-cols-3 gap-[4mm]">
+              <Panel judul="Asal desa" ket={`${a.jumlahDesa} desa`}>
+                <ul className="flex flex-col gap-[2.6mm] text-[10.5pt]">
+                  {a.wilayah.slice(0, 11).map((w) => (
+                    <li key={w.desa} className="grid grid-cols-[minmax(0,1fr)_34mm_10mm] items-center gap-2">
+                      <span className="truncate">{w.desa}</span>
+                      <Batang tebal persen={a.n ? (w.jumlah / a.n) * 100 : 0} />
+                      <span className="text-right font-semibold tabular-nums">{w.jumlah}</span>
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </section>
-          )}
-          {a.profil.map((t) => (
-            <TabelOpsi key={t.key} t={t} ci={false} />
-          ))}
-        </section>
-
-        <section className="flex flex-col gap-3">
-          <Judul>B. Kehadiran pengajian</Judul>
-          {bagianB.map((t) => (
-            <TabelOpsi key={t.key} t={t} />
-          ))}
-          <section className="break-inside-avoid">
-            <h3 className="text-[10pt] font-semibold">10. Penilaian pengajian kelompok</h3>
-            <p className="mb-1 text-[8pt] text-paper-muted">Skala 1 (sangat kurang) s.d. 5 (sangat baik). Warna rata-rata: hijau ≥ 4, biru 3–3,9, oranye 2–2,9, merah di bawah 2.</p>
-            <TabelSkala baris={a.penilaian} kepala="Aspek" />
+                </ul>
+              </Panel>
+              <div className="flex min-h-0 flex-col gap-[4mm]">
+                {panelOpsi("usia")}
+                {panelOpsi("jenis_kelamin")}
+              </div>
+              {panelOpsi("kegiatan")}
+            </div>
           </section>
-        </section>
+        </div>
 
-        <section className="flex flex-col gap-3">
-          <Judul>C. Kesiapan menikah</Judul>
-          {a.kesiapan && (
-            <section className="break-inside-avoid">
-              <h3 className="text-[10pt] font-semibold">11. {a.kesiapan.label}</h3>
-              <p className="mb-1 text-[8pt] text-paper-muted">Skala 1 (belum siap) s.d. 5 (sangat siap).</p>
-              <TabelSkala baris={[{ ...a.kesiapan, label: "Kesiapan diri" }]} kepala="Ukuran" />
-            </section>
-          )}
-          {bagianC.map((t) => (
-            <TabelOpsi key={t.key} t={t} />
-          ))}
-        </section>
+        {/* 2. Catatan Asisten */}
+        <Slide judul="Catatan Asisten KawanKu" sub={sub} no={2} total={TOTAL}>
+          <CatatanAsisten
+            kolom
+            maks={5}
+            temuan={a.catatan}
+            pengantar={`Dihitung otomatis dari jawaban yang masuk, tanpa layanan AI berbayar. Pola “jika … maka …” baru tampil setelah minimal ${MINIMAL_ANALISIS} jawaban. Ini bahan pertimbangan; keputusan tetap di tangan pengurus.`}
+          />
+        </Slide>
 
-        <section className="flex flex-col gap-3">
-          <Judul>D. Peran &amp; suara muda-mudi</Judul>
-          {bagianD.map((t) => (
-            <TabelOpsi key={t.key} t={t} />
-          ))}
-          <section>
-            <h3 className="mb-1 text-[10pt] font-semibold">Jawaban terbuka</h3>
-            {a.teksBebas.length === 0 ? (
-              <p className="text-[9pt] text-paper-muted">Belum ada jawaban terbuka.</p>
-            ) : (
-              a.teksBebas.map((s) => (
-                <div key={s.label} className="mb-2">
-                  <p className="text-[9pt] font-medium">
-                    {s.label} ({s.total} jawaban)
-                  </p>
-                  <ul className="list-disc space-y-0.5 pl-5 text-[8.5pt] leading-snug">
-                    {s.isi.map((x) => (
-                      <li key={x.teks} className="break-inside-avoid">
-                        {x.teks}
-                        {x.jumlah > 1 && <span className="text-paper-muted"> ({x.jumlah}×)</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))
-            )}
-            <p className="mt-1 text-[8pt] text-paper-muted">Dikutip apa adanya tanpa nama responden; jawaban yang sama digabung dengan jumlahnya.</p>
-          </section>
-        </section>
+        {/* 3. Kehadiran */}
+        <Slide judul="Kehadiran pengajian" sub={sub} no={3} total={TOTAL}>
+          <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-[4mm]">
+            {panelOpsi("frekuensi_hadir")}
+            {panelOpsi("kendala_hadir")}
+            {panelOpsi("waktu_memungkinkan")}
+            {panelOpsi("format_diminati")}
+          </div>
+        </Slide>
 
-        <section className="break-inside-avoid rounded-[2mm] border border-paper-muted/40 px-4 py-3 text-[8pt] leading-snug text-paper-muted">
-          <p className="mb-1 font-semibold text-paper-fg">Catatan metode</p>
-          <ul className="list-disc space-y-0.5 pl-4">
-            <li>
-              Selang 95% (metode Wilson) memperkirakan rentang persentase bila seluruh muda-mudi ditanya; makin banyak
-              responden, makin sempit rentangnya. Tidak ditampilkan bila responden kurang dari 5.
-            </li>
-            <li>Kemungkinan isian ganda: nama, desa, dan kelompok sama persis. Tetap dihitung; periksa di halaman rekap pengembang.</li>
-            <li>Responden mengisi sukarela, jadi hasilnya menggambarkan yang mengisi, belum tentu seluruh muda-mudi.</li>
-            <li>Tanda kecil di Catatan Asisten (statistika, aturan, algoritma, struktur data) menunjukkan cara menghitungnya.</li>
-            <li>Semua perhitungan dilakukan di server KawanKu sendiri, tanpa layanan kecerdasan buatan berbayar.</li>
-          </ul>
-        </section>
+        {/* 4. Penilaian & kesiapan */}
+        <Slide judul="Penilaian pengajian & kesiapan menikah" sub={sub} no={4} total={TOTAL}>
+          <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-[4mm]">
+            <Panel judul="10. Nilai pengajian kelompok" ket="Rata-rata dari 5 dan sebaran nilainya">
+              <ul className="flex flex-col gap-[3.5mm]">
+                {a.penilaian.map((s) => (
+                  <BarisSkala key={s.key} s={s} />
+                ))}
+              </ul>
+              <LegendaSkala />
+            </Panel>
+            <Panel judul="11. Kesiapan menikah" ket="1 = belum siap, 5 = sangat siap">
+              {a.kesiapan && (
+                <ul className="mb-[3mm]">
+                  <BarisSkala s={{ ...a.kesiapan, label: "Kesiapan diri" }} />
+                </ul>
+              )}
+              {t("target_menikah") && (
+                <>
+                  <p className="mb-[2mm] text-[10.5pt] font-semibold">Target menikah</p>
+                  <GrafikOpsi t={t("target_menikah")!} />
+                </>
+              )}
+            </Panel>
+            {panelOpsi("tantangan_menikah")}
+            {panelOpsi("kenyamanan_unik_pnkb")}
+          </div>
+        </Slide>
 
-        <footer className="mt-2 border-t border-paper-muted/40 pt-3 text-[9pt] text-paper-muted">
-          <p className="text-paper-fg">Alhamdulillah Jazakumullahu Khoiro kepada seluruh muda-mudi yang sudah meluangkan waktu mengisi.</p>
-          <p>Disusun otomatis oleh KawanKu · {tanggalJam(new Date().toISOString())}</p>
-        </footer>
-      </article>
+        {/* 5. Kebutuhan & suara */}
+        <Slide judul="Dukungan, peran, & suara muda-mudi" sub={sub} no={5} total={TOTAL}>
+          <div className="grid min-h-0 flex-1 grid-cols-2 gap-[4mm]">
+            <div className="flex min-h-0 flex-col gap-[4mm]">
+              {panelOpsi("dukungan_dibutuhkan")}
+              {panelOpsi("kesediaan_terlibat")}
+            </div>
+            <Panel judul="16. Satu hal yang paling ingin diubah" ket={`${suara?.total ?? 0} jawaban terbuka, dikutip tanpa nama; yang sama digabung`}>
+              {suara?.isi.length ? (
+                <ul className="columns-2 gap-[4mm] text-[11pt] leading-snug">
+                  {suara.isi.slice(0, 12).map((x) => (
+                    <li key={x.teks} className="mb-[3mm] break-inside-avoid rounded-[2mm] bg-paper-aksen-soft px-[3.5mm] py-[2.5mm]">
+                      “{x.teks}”
+                      {x.jumlah > 1 && <span className="ml-1 text-[9pt] font-semibold text-paper-aksen">{x.jumlah}×</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[9pt] text-paper-muted">Belum ada jawaban terbuka.</p>
+              )}
+            </Panel>
+          </div>
+          <footer className="flex items-end justify-between gap-4 border-t border-paper-muted/30 pt-[2mm] text-[7.5pt] text-paper-muted">
+            <p className="max-w-[190mm]">
+              Angka gabungan saja; nama dan nomor WhatsApp tidak ditampilkan. Persentase dari responden yang menjawab
+              pertanyaan itu. Responden mengisi sukarela, jadi hasil menggambarkan yang mengisi. Warna: hijau baik, biru
+              cukup/netral, oranye perlu perhatian, merah perlu tindakan.
+            </p>
+            <p className="text-right">
+              <span className="block text-[8.5pt] text-paper-fg">Alhamdulillah Jazakumullahu Khoiro kepada seluruh muda-mudi yang sudah mengisi.</span>
+              Disusun otomatis oleh KawanKu · {tanggalJam(new Date().toISOString())}
+            </p>
+          </footer>
+        </Slide>
+      </div>
     </div>
   );
 }
