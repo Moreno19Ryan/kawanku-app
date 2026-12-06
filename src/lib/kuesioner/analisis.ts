@@ -54,10 +54,12 @@ export type AnalisisKuesioner = {
   kesiapan: StatSkala | null;
   penilaian: StatSkala[];
   wilayah: { desa: string; jumlah: number }[];
-  /** Jawaban terbuka tanpa nama; teks yang sama digabung. */
+  /** Jawaban terbuka tanpa nama; teks yang sama digabung; masukan tentang pengurus tidak ikut. */
   teksBebas: { label: string; isi: { teks: string; jumlah: number }[]; total: number }[];
   /** Keahlian per butir (sudah digabung) & jumlah responden yang mengisi. */
   keahlian: { isi: { teks: string; jumlah: number }[]; responden: number };
+  /** Jumlah jawaban terbuka yang menyangkut pengurus (disaring dari teksBebas). */
+  masukanPengurus: number;
   catatan: Temuan[];
 };
 
@@ -202,6 +204,17 @@ const SAMA_KEAHLIAN: Record<string, string> = {
 /** Isian kosong/candaan yang bukan keahlian. */
 const BUKAN_KEAHLIAN = /^(-+|tidak ada|belum ada|tidak tahu|gak tau|ga tau|makan|tidur|rebahan)$/i;
 
+/**
+ * Jawaban terbuka yang menyangkut pengurus/dapukan (mis. usul mengganti
+ * ketua). Laporan ini juga diolah pengurus desa & kelompok, jadi jawaban
+ * seperti ini tidak dikutip di slide maupun laporan desa/kelompok; hanya
+ * laporan lengkap tingkat daerah yang memuatnya (tanpa kelompok). Sengaja
+ * condong menyaring berlebih.
+ */
+export function menyangkutPengurus(t: string): boolean {
+  return /\b(ketua|ketum|kadep|pengurus|kepengurusan|dewan|penerobos|pembina|koordinator|korda|wakil|sekretaris|bendahara|dapukan)\b/i.test(t);
+}
+
 /** Sapaan yang biasanya diikuti nama orang. */
 const SAPAAN = "mas|mbak|mba|kak|ka|bang|abang|teh|aa|akh|ukh|ukhti|akhi|pak|bapak|bu|ibu|ust|ustadz|ustaz|ustadzah|ustazah|om|tante|dek|adik"
   .split("|")
@@ -294,7 +307,11 @@ export function analisisKuesioner(baris: BarisRespons[], opsi: OpsiAnalisis = {}
   const nilaiAspek = (a: Jawaban, k: string) => nilaiSkala((a[mat?.key ?? ""] as Record<string, unknown> | undefined)?.[k]);
   const penilaian = (mat?.baris ?? []).map((r) => statSkala(r.nilai, r.label, baris.map((b) => nilaiAspek(b.answers, r.nilai))));
 
-  const teksMentah = daftarTeksBebas(baris).filter((s) => s.isi.length);
+  const semuaTeks = daftarTeksBebas(baris).filter((s) => s.isi.length);
+  const masukanPengurus = semuaTeks.reduce((j, s) => j + s.isi.filter((x) => menyangkutPengurus(x.teks)).length, 0);
+  const teksMentah = semuaTeks
+    .map((s) => ({ ...s, isi: s.isi.filter((x) => !menyangkutPengurus(x.teks)) }))
+    .filter((s) => s.isi.length);
   const keahlian = daftarKeahlian(baris);
   const skorHadir = baris.map((b) => SKOR_HADIR[teks(b.answers.frekuensi_hadir)]).filter((v): v is number => v != null);
 
@@ -314,6 +331,7 @@ export function analisisKuesioner(baris: BarisRespons[], opsi: OpsiAnalisis = {}
     wilayah: [...perDesa.entries()].map(([desa, jumlah]) => ({ desa, jumlah })).sort((a, b) => b.jumlah - a.jumlah),
     teksBebas: teksMentah.map((s) => ({ label: s.label, isi: gabungTeks(s.isi.map((x) => samar(x.teks))), total: s.isi.length })),
     keahlian: { isi: keahlian.map((k) => ({ ...k, teks: samar(k.teks) })), responden: baris.filter((b) => teks(b.answers.keahlian)).length },
+    masukanPengurus,
     catatan: susunCatatan({
       baris,
       urut,

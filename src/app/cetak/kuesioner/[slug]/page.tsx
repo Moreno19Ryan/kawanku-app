@@ -21,8 +21,9 @@ export const metadata: Metadata = {
  * pengembang. Pilihan: tingkat (daerah = semua desa & kelompok, desa,
  * kelompok) dan format
  * - ringkas: slide A4 mendatar, angka gabungan, bisa ditayangkan;
- * - lengkap: rincian per wilayah & per responden (rahasia; nama & WA hanya
- *   untuk yang bersedia terlibat).
+ * - lengkap: rincian per wilayah & jawaban terbuka (rahasia; nama & WA hanya
+ *   untuk yang bersedia terlibat; masukan tentang pengurus hanya di tingkat
+ *   daerah).
  */
 export default function CetakKuesionerPage({ params, searchParams }: PageProps<"/cetak/kuesioner/[slug]">) {
   return (
@@ -60,7 +61,7 @@ async function Lembar({
   return (
     <div className="flex flex-col gap-4">
       <PilihEkspor c={c} />
-      {c.format === "lengkap" ? <LaporanKuesionerLengkap {...props} /> : <LaporanKuesioner {...props} />}
+      {c.format === "lengkap" ? <LaporanKuesionerLengkap {...props} masukanPengurus={!c.desa} /> : <LaporanKuesioner {...props} />}
     </div>
   );
 }
@@ -121,7 +122,7 @@ function PilihEkspor({ c }: { c: Cakupan }) {
           Format
           <select name="format" defaultValue={c.format} className={`${INPUT_CLASS} mt-1 w-full`}>
             <option value="ringkas">Laporan ringkas (slide, anonim, bisa ditayangkan)</option>
-            <option value="lengkap">Laporan lengkap terperinci (rahasia, per orang)</option>
+            <option value="lengkap">Laporan lengkap terperinci (rahasia)</option>
           </select>
         </label>
       </FormOtomatis>

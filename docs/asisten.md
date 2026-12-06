@@ -117,11 +117,15 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   "Laporan Ringkas Hasil Kuesioner") atau **laporan lengkap**
   (`LaporanKuesionerLengkap`, bertanda RAHASIA: rekap per desa & kelompok,
   setiap pertanyaan, yang bersedia terlibat beserta nama & WhatsApp,
-  jawaban terbuka dan jawaban per responden **tanpa nama**, hanya
-  desa/kelompok, dengan nama di dalam isian disamarkan) untuk diserahkan ke
-  pengurus kelompok/desa/daerah yang berwenang. Logo laporan: logo KMM
-  Bekasi Timur (`LogoKuesioner`, `public/brand/kmm/`, di atas lencana gelap
-  karena tulisannya putih). Keahlian berejaan beda digabung
+  jawaban terbuka **tanpa nama**, hanya desa/kelompok, dengan nama di
+  dalam isian disamarkan; tanpa jawaban per responden supaya laporan tidak
+  terlalu tebal) untuk diserahkan ke pengurus kelompok/desa/daerah yang
+  berwenang. Jawaban yang menyangkut pengurus (mis. usul mengganti ketua;
+  `menyangkutPengurus()`) tidak dikutip di slide maupun laporan
+  desa/kelompok (cukup jumlahnya), karena laporan itu juga diolah pengurus
+  setempat; hanya laporan lengkap tingkat daerah yang memuatnya, bertanda
+  desa saja. Logo laporan: logo KMM Bekasi Timur berwarna (`LogoKuesioner`,
+  `public/brand/kmm/`). Keahlian berejaan beda digabung
   (`daftarKeahlian()`), isian kosong tidak dikutip di slide.
 - Catatan Asisten di dokumen cetak dikelompokkan menurut makna, bukan nama
   metode: **Perlu perhatian** (merah muda), **Sudah baik** (hijau), **Saran

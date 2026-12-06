@@ -43,7 +43,7 @@ function Slide({ judul, sub, no, total, children }: { judul: string; sub: string
     <div data-slide className="break-after-page last:break-after-auto [:fullscreen_&]:flex [:fullscreen_&]:h-dvh [:fullscreen_&]:snap-start [:fullscreen_&]:items-center [:fullscreen_&]:justify-center">
       <section className="mx-auto flex h-[210mm] w-[297mm] shrink-0 flex-col overflow-hidden bg-paper px-[11mm] py-[9mm] text-paper-fg shadow-sm [zoom:var(--skala,1)] print:shadow-none">
         <header className="mb-[5mm] flex items-center gap-3 border-b-2 border-paper-aksen pb-[3mm]">
-          <LogoKuesioner tinggi={34} />
+          <LogoKuesioner tinggi={26} />
           <div className="min-w-0 flex-1">
             <h2 className="text-[18pt] leading-tight font-bold text-paper-aksen">{judul}</h2>
             <p className="text-[8.5pt] text-paper-muted">{sub}</p>
@@ -194,7 +194,7 @@ export function LaporanKuesioner({
         {/* 1. Ringkasan */}
         <div data-slide className="break-after-page last:break-after-auto [:fullscreen_&]:flex [:fullscreen_&]:h-dvh [:fullscreen_&]:snap-start [:fullscreen_&]:items-center [:fullscreen_&]:justify-center">
           <section className="mx-auto flex h-[210mm] w-[297mm] shrink-0 flex-col gap-[5mm] overflow-hidden bg-paper px-[11mm] py-[9mm] text-paper-fg shadow-sm [zoom:var(--skala,1)] print:shadow-none">
-            <KopDokumen judul="Laporan Ringkas Hasil Kuesioner" keterangan={`${judul} · ${cakupan} · ${periode}`} logoKustom={<LogoKuesioner tinggi={52} />} />
+            <KopDokumen judul="Laporan Ringkas Hasil Kuesioner" keterangan={`${judul} · ${cakupan} · ${periode}`} logoKustom={<LogoKuesioner tinggi={40} />} />
             <div className="grid grid-cols-5 gap-[3mm]">
               <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={`dari ${a.jumlahDesa} desa`} />
               <Ubin

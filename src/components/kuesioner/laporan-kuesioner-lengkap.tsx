@@ -4,17 +4,15 @@ import { TombolCetak } from "@/components/absensi/tombol-cetak";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
 import { LATAR_NADA, nadaSkala, Ubin, type Nada } from "@/components/dokumen/warna";
 import { LogoKuesioner } from "@/components/kuesioner/logo-kuesioner";
-import { analisisKuesioner, penyamarNama, type OpsiAnalisis, type TabelPertanyaan } from "@/lib/kuesioner/analisis";
-import { kolomResponden, rekapPerWilayah, type BarisWilayah } from "@/lib/kuesioner/cakupan";
-import { daftarTeksBebas, daftarTerlibat, namaDesa, namaKelompok, tandaGanda, type BarisRespons } from "@/lib/kuesioner/rekap";
+import { analisisKuesioner, menyangkutPengurus, penyamarNama, type OpsiAnalisis, type TabelPertanyaan } from "@/lib/kuesioner/analisis";
+import { rekapPerWilayah, type BarisWilayah } from "@/lib/kuesioner/cakupan";
+import { daftarTeksBebas, daftarTerlibat, namaDesa, namaKelompok, type BarisRespons } from "@/lib/kuesioner/rekap";
 import { desimal } from "@/lib/matematika/statistik";
 import { tanggalJam } from "@/lib/waktu";
 
 const pr = (v: number | null) => (v == null ? "–" : `${desimal(v * 100)}%`);
 const tgl = (iso: string) =>
   new Date(iso).toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric" });
-const jam = (iso: string) =>
-  new Date(iso).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 function nadaRutin(v: number | null): Nada {
   return v == null ? "netral" : v >= 0.6 ? "baik" : v >= 0.4 ? "waspada" : "bahaya";
@@ -76,31 +74,37 @@ function TabelOpsiKecil({ t }: { t: TabelPertanyaan }) {
 }
 
 /**
- * Laporan kuesioner LENGKAP (rahasia): rincian per desa/kelompok dan per
- * responden. Nama & nomor WhatsApp hanya untuk yang bersedia terlibat;
- * jawaban terbuka & per responden hanya bertanda desa/kelompok (nama yang
- * tertulis di dalam jawaban ikut disamarkan). Untuk
- * diserahkan ke pengurus berwenang (kelompok, desa, daerah) sebagai bahan
- * evaluasi; hanya pengembang yang bisa membukanya (/cetak/kuesioner).
+ * Laporan kuesioner LENGKAP (rahasia): rekap per desa/kelompok, setiap
+ * pertanyaan, daftar yang bersedia terlibat (nama & WhatsApp), dan jawaban
+ * terbuka bertanda desa/kelompok (nama di dalam isian disamarkan). Jawaban
+ * yang menyangkut pengurus (`menyangkutPengurus()`) hanya dimuat bila
+ * `masukanPengurus` (tingkat daerah), tanpa kelompok; di laporan desa/
+ * kelompok cukup jumlahnya. Untuk pengurus berwenang; hanya pengembang yang
+ * bisa membukanya (/cetak/kuesioner).
  */
 export function LaporanKuesionerLengkap({
   judul,
   baris,
   cakupan,
   opsi,
+  masukanPengurus = false,
 }: {
   judul: string;
   baris: BarisRespons[];
   cakupan: string;
   opsi?: OpsiAnalisis;
+  /** Tampilkan jawaban yang menyangkut pengurus (hanya tingkat daerah). */
+  masukanPengurus?: boolean;
 }) {
   const a = analisisKuesioner(baris, opsi);
   const periode = a.pertama && a.terakhir ? (tgl(a.pertama) === tgl(a.terakhir) ? tgl(a.pertama) : `${tgl(a.pertama)} – ${tgl(a.terakhir)}`) : "belum ada jawaban";
   const wilayah = rekapPerWilayah(baris);
   const terlibat = daftarTerlibat(baris);
-  const teksBebas = daftarTeksBebas(baris).filter((s) => s.isi.length);
-  const ganda = tandaGanda(baris);
-  const kolom = kolomResponden();
+  const semuaTeks = daftarTeksBebas(baris);
+  const teksBebas = semuaTeks
+    .map((s) => ({ ...s, isi: s.isi.filter((x) => !menyangkutPengurus(x.teks)) }))
+    .filter((s) => s.isi.length);
+  const tentangPengurus = semuaTeks.flatMap((s) => s.isi.filter((x) => menyangkutPengurus(x.teks)).map((x) => ({ ...x, label: s.label })));
   const samar = penyamarNama(opsi?.namaDikenal ?? baris.map((b) => String(b.answers.nama ?? "")));
   const peta = new Map(baris.map((b) => [b.id, b]));
   const keahlianDari = (id: string) => String(peta.get(id)?.answers.keahlian ?? "");
@@ -109,12 +113,6 @@ export function LaporanKuesionerLengkap({
     return r.length ? r.reduce((x, y) => x + y, 0) / r.length : null;
   })();
   const siap = a.kesiapan?.ringkas.n ? (a.kesiapan.sebaran[3] + a.kesiapan.sebaran[4]) / a.kesiapan.ringkas.n : null;
-  const urut = [...baris].sort(
-    (x, y) =>
-      namaDesa(x.answers).localeCompare(namaDesa(y.answers)) ||
-      namaKelompok(x.answers).localeCompare(namaKelompok(y.answers), "id", { numeric: true }) ||
-      x.created_at.localeCompare(y.created_at),
-  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -136,9 +134,9 @@ export function LaporanKuesionerLengkap({
         <p className="mt-[4mm] flex items-start gap-2 rounded-[2mm] border border-paper-bahaya/40 bg-paper-bahaya-soft px-[4mm] py-[2.5mm] text-[8.5pt] text-paper-bahaya">
           <Lock className="mt-px size-3.5 shrink-0" aria-hidden />
           <span>
-            <b>RAHASIA.</b> Memuat jawaban per orang serta nama dan nomor WhatsApp responden yang bersedia terlibat. Jawaban
-            terbuka dan per responden hanya ditandai desa/kelompok. Hanya untuk bahan evaluasi pengurus yang berwenang;
-            mohon tidak disebarkan, ditampilkan di layar, atau dipakai untuk membandingkan perorangan.
+            <b>RAHASIA.</b> Memuat nama dan nomor WhatsApp responden yang bersedia terlibat. Jawaban terbuka hanya ditandai
+            desa/kelompok. Hanya untuk bahan evaluasi pengurus yang berwenang; mohon tidak disebarkan, ditampilkan di layar,
+            atau dipakai untuk membandingkan perorangan.
           </span>
         </p>
 
@@ -284,45 +282,34 @@ export function LaporanKuesionerLengkap({
           <p className="text-paper-muted">Belum ada jawaban terbuka.</p>
         )}
 
-        <Judul>6. Jawaban per responden</Judul>
-        <p className="mb-[2mm] text-[7.5pt] text-paper-muted">
-          Nomor kolom = nomor pertanyaan:{" "}
-          {kolom.map((k) => `${k.no}. ${k.label}`).join(" · ")}. Tanda * = kemungkinan isian ganda. Nama tidak
-          ditampilkan.
-        </p>
-        <table className="w-full border-collapse text-[6.8pt] leading-snug">
-          <thead>
-            <tr>
-              <th className={TH}>No</th>
-              <th className={TH}>Desa · Kelompok</th>
-              {kolom.map((k) => (
-                <th key={k.no} className={TH}>
-                  {k.no}
-                </th>
-              ))}
-              <th className={TH}>Dikirim</th>
-            </tr>
-          </thead>
-          <tbody>
-            {urut.map((b, i) => (
-              <tr key={b.id} className="break-inside-avoid odd:bg-paper-muted/5">
-                <td className={`${TD} tabular-nums`}>
-                  {i + 1}
-                  {ganda.has(b.id) ? " *" : ""}
-                </td>
-                <td className={TD}>
-                  {namaDesa(b.answers)} · {namaKelompok(b.answers)}
-                </td>
-                {kolom.map((k) => (
-                  <td key={k.no} className={TD}>
-                    {(k.teks ? samar(k.ambil(b.answers)) : k.ambil(b.answers)) || "–"}
-                  </td>
-                ))}
-                <td className={`${TD} tabular-nums whitespace-nowrap`}>{jam(b.created_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {tentangPengurus.length > 0 &&
+          (masukanPengurus ? (
+            <section className="break-inside-avoid">
+              <Judul>6. Masukan tentang pengurus ({tentangPengurus.length})</Judul>
+              <p className="mb-[2mm] rounded-[2mm] border border-paper-waspada/40 bg-paper-waspada-soft px-[4mm] py-[2mm] text-[8pt] text-paper-waspada">
+                Jawaban terbuka yang menyangkut pengurus. Hanya dimuat di laporan tingkat daerah dan tidak disertakan di laporan
+                desa/kelompok. Mohon disikapi dengan bijak dan dibahas di tingkat yang tepat.
+              </p>
+              <table className="w-full border-collapse text-[8.5pt]">
+                <tbody>
+                  {tentangPengurus.map((x) => {
+                    const b = peta.get(x.id);
+                    return (
+                      <tr key={`${x.label}|${x.id}`} className="break-inside-avoid">
+                        <td className={`${TD} w-[40mm] text-paper-muted`}>{b ? namaDesa(b.answers) : ""}</td>
+                        <td className={TD}>{samar(x.teks)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
+          ) : (
+            <p className="mt-[2mm] text-[8pt] text-paper-muted">
+              {tentangPengurus.length} jawaban terbuka yang menyangkut pengurus tidak dimuat di laporan ini; disampaikan
+              melalui laporan tingkat daerah.
+            </p>
+          ))}
 
         <footer className="mt-[8mm] grid grid-cols-[1fr_auto] items-end gap-[6mm] rounded-[2.5mm] bg-paper-aksen-soft px-[5mm] py-[3.5mm] break-inside-avoid">
           <div>

@@ -4,7 +4,7 @@
  */
 import { DESA_BOARDING, DESA_LAINNYA, PILIHAN_DESA, TOTAL_KELOMPOK, kelompokDesa } from "@/config/wilayah-bekasi-timur";
 import { namaDesa, namaKelompok, terapkanFilter, type BarisRespons } from "./rekap";
-import { BERSEDIA_TERLIBAT, semuaPertanyaan, type Jawaban } from "./usia-mandiri";
+import { BERSEDIA_TERLIBAT } from "./usia-mandiri";
 
 export type FormatLaporan = "ringkas" | "lengkap";
 export type TingkatLaporan = "daerah" | "desa" | "kelompok";
@@ -42,7 +42,7 @@ export function totalKelompokCakupan(c: Cakupan): number {
 }
 
 // ---------------------------------------------------------------------
-// Laporan lengkap: rincian per wilayah & per responden
+// Laporan lengkap: rincian per wilayah
 // ---------------------------------------------------------------------
 
 const teks = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
@@ -101,36 +101,3 @@ export function rekapPerWilayah(baris: BarisRespons[]): { desa: BarisWilayah; ke
         .map(([k, isi]) => ringkasBaris(desa, k, isi)),
     }));
 }
-
-export type KolomResponden = { no: string; label: string; ambil: (a: Jawaban) => string; /** isian bebas (perlu disamarkan) */ teks?: boolean };
-
-/** Kolom tabel per responden, dibentuk dari daftar pertanyaan (ikut bila pertanyaan bertambah). */
-export function kolomResponden(): KolomResponden[] {
-  const kolom: KolomResponden[] = [];
-  for (const p of semuaPertanyaan()) {
-    // Nama & WhatsApp tidak ditampilkan per responden; jawaban panjang sudah ada di bagian Jawaban terbuka.
-    if (p.key === "nama" || p.key === "whatsapp" || (p.jenis === "teks" && p.panjang)) continue;
-    if (p.jenis === "matriks") {
-      kolom.push({
-        no: p.no,
-        label: `${p.label} (${p.baris.map((b, i) => `${i + 1}: ${b.label}`).join("; ")})`,
-        ambil: (a) => p.baris.map((b) => teks((a[p.key] as Record<string, unknown> | undefined)?.[b.nilai]) || "–").join("/"),
-      });
-    } else if (p.jenis === "banyak") {
-      kolom.push({
-        no: p.no,
-        label: p.label,
-        ambil: (a) => {
-          const v = Array.isArray(a[p.key]) ? (a[p.key] as unknown[]).map(teks) : [];
-          const lain = teks(a[`${p.key}_lainnya`]);
-          return v.map((x) => (p.lainnya && x === p.lainnya && lain ? `Lainnya: ${lain}` : x)).join("; ");
-        },
-        teks: Boolean(p.lainnya),
-      });
-    } else {
-      kolom.push({ no: p.no, label: p.label, ambil: (a) => teks(a[p.key]), teks: p.jenis === "teks" });
-    }
-  }
-  return kolom;
-}
-
