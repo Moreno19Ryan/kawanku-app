@@ -6,6 +6,7 @@ import { DESA_BOARDING, DESA_LAINNYA, PILIHAN_DESA, kelompokDesa } from "@/confi
 import { buttonClass } from "@/components/ui/button";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { ucapanSyukur } from "@/lib/label";
+import { rapikanNamaOrang } from "@/lib/teks/nama";
 import {
   BERSEDIA_TERLIBAT,
   LANGKAH,
@@ -364,10 +365,13 @@ function KartuPertanyaan({ p, jawaban, ubah, setJawaban }: PropsPertanyaan) {
               type="text"
               maxLength={p.max}
               autoComplete={p.key === "nama" ? "name" : "off"}
+              autoCapitalize={p.key === "nama" ? "words" : undefined}
               className={INPUT_CLASS}
               placeholder={p.placeholder}
               value={nilai}
               onChange={(e) => ubah(p.key, e.target.value)}
+              // Nama dirapikan saat pindah dari kolom: "muhammad RIZKY" → "Muhammad Rizky".
+              onBlur={p.key === "nama" ? () => ubah(p.key, rapikanNamaOrang(nilai)) : undefined}
             />
           )}
         </label>

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ChevronLeft, Download, ExternalLink, FileText, TriangleAlert } from "lucide-react";
 import { PILIHAN_DESA, kelompokDesa } from "@/config/wilayah-bekasi-timur";
 import { SaklarEvent } from "@/components/kuesioner/saklar-event";
+import { GabungGanda, type ResponsGanda } from "@/components/kuesioner/gabung-ganda";
 import { TombolHapusRespons } from "@/components/kuesioner/tombol-hapus-respons";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,7 @@ import { INPUT_CLASS } from "@/components/ui/input";
 import { Memuat } from "@/components/ui/memuat";
 import { wajibIzin } from "@/lib/auth/admin";
 import { getRekapEvent } from "@/lib/kuesioner/dev";
+import { cariGanda, idGanda, kunciBerbeda, type GugusGanda } from "@/lib/kuesioner/ganda";
 import {
   KUNCI_FILTER,
   daftarTeksBebas,
@@ -24,7 +26,6 @@ import {
   namaDesa,
   namaKelompok,
   rekapWilayah,
-  tandaGanda,
   terapkanFilter,
   type BarisRespons,
   type FilterRekap,
@@ -33,6 +34,7 @@ import {
 } from "@/lib/kuesioner/rekap";
 import { LANGKAH, SLUG_USIA_MANDIRI, semuaPertanyaan, type Pertanyaan } from "@/lib/kuesioner/usia-mandiri";
 import { alamatSitus } from "@/lib/situs";
+import { rapikanNamaOrang } from "@/lib/teks/nama";
 import { tanggalJam } from "@/lib/waktu";
 
 export const metadata: Metadata = { title: "Rekap event" };
@@ -86,7 +88,8 @@ async function Isi({
     KUNCI_FILTER.map((k) => [k, typeof p[k] === "string" ? (p[k] as string).slice(0, 80) : ""]),
   );
   const baris = terapkanFilter(semua, filter);
-  const ganda = tandaGanda(semua);
+  const gugus = cariGanda(semua);
+  const ganda = idGanda(gugus);
   const jalurPublik = HALAMAN_PUBLIK[slug];
   const adaFilter = KUNCI_FILTER.some((k) => filter[k]);
 
@@ -163,6 +166,20 @@ async function Isi({
           ) : null}
         </Card>
 
+        {gugus.length ? (
+          <Card>
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <TriangleAlert className="size-5 text-danger" aria-hidden />
+              Kemungkinan isian ganda ({gugus.length})
+            </h2>
+            <p className="mt-1 mb-4 text-sm text-muted">
+              Dideteksi otomatis dari desa, kelompok & jenis kelamin yang sama, lalu kemiripan nama, nomor WhatsApp, perangkat, dan
+              jawaban (pilihan yang jarang dipilih orang lain bernilai lebih). Nama boleh berbeda. Periksa dulu sebelum menggabungkan.
+            </p>
+            <DaftarGanda gugus={gugus} semua={semua} slug={slug} />
+          </Card>
+        ) : null}
+
         {baris.length === 0 ? (
           <Card className="text-sm text-muted">Belum ada respons{adaFilter ? " yang sesuai filter" : ""}.</Card>
         ) : (
@@ -194,7 +211,7 @@ async function Isi({
               <h2 className="text-lg font-semibold">Daftar responden</h2>
               <p className="mt-1 mb-4 text-sm text-muted">
                 Ketuk nama untuk melihat jawaban lengkap dan tombol hapus (dua kali konfirmasi). Tanda <TriangleAlert className="inline size-4 text-danger" aria-label="ganda" /> =
-                kemungkinan isian ganda (nama + desa + kelompok sama).
+                kemungkinan isian ganda (lihat bagian Kemungkinan isian ganda).
               </p>
               <DaftarResponden baris={baris} ganda={ganda} slug={slug} />
             </Card>
@@ -416,6 +433,49 @@ function tampil(v: unknown): string {
   return v == null || v === "" ? "-" : String(v);
 }
 
+/** Label pertanyaan untuk tampilan perbedaan jawaban. */
+function labelJawaban(): Record<string, string> {
+  const label: Record<string, string> = { desa: "Desa", desa_lainnya: "Desa (lainnya)", kelompok: "Kelompok", whatsapp: "WhatsApp" };
+  for (const q of semuaPertanyaan()) {
+    label[q.key] = q.label;
+    if (q.jenis === "banyak") label[`${q.key}_lainnya`] = `${q.label} (lainnya)`;
+  }
+  return label;
+}
+
+function DaftarGanda({ gugus, semua, slug }: { gugus: GugusGanda[]; semua: BarisRespons[]; slug: string }) {
+  const peta = new Map(semua.map((b) => [b.id, b]));
+  const label = labelJawaban();
+  const ringkas = (b: BarisRespons): ResponsGanda => ({ id: b.id, nama: rapikanNamaOrang(b.answers.nama) || "-", waktu: tanggalJam(b.created_at), answers: b.answers });
+  return (
+    <div className="flex flex-col gap-4">
+      {gugus.map((g) => {
+        // Satu pasangan per gugus (skor tertinggi); sisanya muncul lagi setelah digabung.
+        const p = g.pasangan[0];
+        const [x, y] = [peta.get(p.a)!, peta.get(p.b)!];
+        const [lama, baru] = x.created_at <= y.created_at ? [x, y] : [y, x];
+        return (
+          <div key={g.ids.join()}>
+            <p className="mb-2 text-sm font-medium">
+              {namaDesa(baru.answers)} · {namaKelompok(baru.answers)}
+              {g.ids.length > 2 ? <span className="text-muted"> · {g.ids.length} isian saling mirip</span> : null}
+            </p>
+            <GabungGanda
+              slug={slug}
+              baru={ringkas(baru)}
+              lama={ringkas(lama)}
+              berbeda={kunciBerbeda(lama.answers, baru.answers)}
+              label={label}
+              alasan={p.alasan}
+              tingkat={p.tingkat}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function DaftarResponden({ baris, ganda, slug }: { baris: BarisRespons[]; ganda: Set<string>; slug: string }) {
   const terbaru = [...baris].reverse();
   return (
@@ -427,7 +487,7 @@ function DaftarResponden({ baris, ganda, slug }: { baris: BarisRespons[]; ganda:
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5 font-medium">
                   {ganda.has(b.id) ? <TriangleAlert className="size-4 shrink-0 text-danger" aria-label="Kemungkinan ganda" /> : null}
-                  <span className="truncate">{String(b.answers.nama ?? "-")}</span>
+                  <span className="truncate">{rapikanNamaOrang(b.answers.nama) || "-"}</span>
                 </span>
                 <span className="block text-sm text-muted">
                   {namaDesa(b.answers)} · {namaKelompok(b.answers)}

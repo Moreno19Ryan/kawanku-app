@@ -3,6 +3,7 @@
  * /dev/event/[slug] dan ekspor CSV.
  */
 import { DESA_BEKASI_TIMUR, DESA_BOARDING, DESA_LAINNYA, kelompokDesa } from "@/config/wilayah-bekasi-timur";
+import { rapikanNamaOrang } from "@/lib/teks/nama";
 import { BERSEDIA_TERLIBAT, LANGKAH, semuaPertanyaan, type Jawaban } from "./usia-mandiri";
 
 export type BarisRespons = { id: string; answers: Jawaban; created_at: string; user_agent_hash: string | null };
@@ -107,7 +108,7 @@ export function daftarTerlibat(baris: BarisRespons[]) {
     .filter((b) => BERSEDIA_TERLIBAT.includes(teks(b.answers.kesediaan_terlibat)))
     .map((b) => ({
       id: b.id,
-      nama: teks(b.answers.nama),
+      nama: rapikanNamaOrang(b.answers.nama),
       desa: namaDesa(b.answers),
       kelompok: namaKelompok(b.answers),
       minat: teks(b.answers.kesediaan_terlibat),
@@ -127,7 +128,7 @@ export function daftarTeksBebas(baris: BarisRespons[]) {
   return sumber.map((s) => ({
     ...s,
     isi: baris
-      .map((b) => ({ id: b.id, nama: teks(b.answers.nama), teks: teks(b.answers[s.key]) }))
+      .map((b) => ({ id: b.id, nama: rapikanNamaOrang(b.answers.nama), teks: teks(b.answers[s.key]) }))
       .filter((x) => x.teks),
   }));
 }
@@ -143,7 +144,8 @@ function sel(v: unknown): string {
   return /[;"\n\r]/.test(aman) ? `"${aman.replaceAll('"', '""')}"` : aman;
 }
 
-export function responsKeCsv(baris: BarisRespons[], judul: string): string {
+/** `ganda` = id kemungkinan isian ganda (bawaannya kunci persis; halaman memakai `cariGanda`). */
+export function responsKeCsv(baris: BarisRespons[], judul: string, ganda: Set<string> = tandaGanda(baris)): string {
   const kolom: { header: string; ambil: (a: Jawaban) => unknown }[] = [
     { header: "nama", ambil: (a) => a.nama },
     { header: "desa", ambil: (a) => a.desa },
@@ -161,7 +163,6 @@ export function responsKeCsv(baris: BarisRespons[], judul: string): string {
   }
   kolom.push({ header: "whatsapp", ambil: (a) => a.whatsapp }, { header: "versi", ambil: (a) => a.versi });
 
-  const ganda = tandaGanda(baris);
   const header = ["waktu_kirim", ...kolom.map((k) => k.header), "kemungkinan_ganda", "id"];
   const isi = baris.map((b) =>
     [

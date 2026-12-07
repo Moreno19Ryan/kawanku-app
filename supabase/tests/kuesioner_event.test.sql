@@ -1,5 +1,6 @@
 -- =====================================================================
--- Tes migrasi 20261204090000_kuesioner_event: kuesioner event publik.
+-- Tes migrasi 20261204090000_kuesioner_event (+ hapus & gabung jawaban):
+-- kuesioner event publik.
 -- anon hanya bisa menambah jawaban ke event terbuka, tidak bisa membaca;
 -- hanya pengembang yang bisa membaca jawaban & membuka/menutup event.
 -- Satu transaksi, di-rollback.
@@ -184,6 +185,51 @@ select uji.cek('Hapus jawaban tercatat di jejak aktivitas',
 select uji.cek('Jawaban lain tetap ada',
   (select count(*) = 1 from public.event_responses));
 
+-- Gabungkan isian ganda (migrasi 20261207090000_gabung_respons_event).
+insert into public.event_responses (id, event_slug, answers) values
+  ('00000000-0000-0000-0000-00000000e101', 'uji-tertutup', '{"nama":"Maxal","usia":"21–24"}'),
+  ('00000000-0000-0000-0000-00000000e102', 'uji-tertutup', '{"nama":"Muhammad Maxal","usia":"21–24"}'),
+  ('00000000-0000-0000-0000-00000000e103', 'kuesioner-usia-mandiri-2026-12', '{"nama":"Lain event"}');
+set local role anon;
+select uji.coba('Anon: tidak bisa menggabungkan jawaban',
+  $q$ select public.gabung_respons_event('00000000-0000-0000-0000-00000000e101',
+      '00000000-0000-0000-0000-00000000e102', '{"nama":"X"}') $q$, false);
+reset role;
+set local role authenticated;
+select uji.sebagai('00000000-0000-0000-0000-0000000000a1');
+select uji.coba('Admin desa: tidak bisa menggabungkan jawaban',
+  $q$ select public.gabung_respons_event('00000000-0000-0000-0000-00000000e101',
+      '00000000-0000-0000-0000-00000000e102', '{"nama":"X"}') $q$, false);
+select uji.harus_ditolak('Admin desa: tidak bisa mengubah jawaban langsung',
+  $q$ update public.event_responses set answers = '{"nama":"X"}' returning 1 $q$);
+select uji.sebagai('00000000-0000-0000-0000-0000000000a5');
+select uji.coba('Pengembang: menggabungkan jawaban dari event berbeda ditolak',
+  $q$ select public.gabung_respons_event('00000000-0000-0000-0000-00000000e101',
+      '00000000-0000-0000-0000-00000000e103', '{"nama":"X"}') $q$, false);
+select uji.coba('Pengembang: menggabungkan jawaban dengan dirinya sendiri ditolak',
+  $q$ select public.gabung_respons_event('00000000-0000-0000-0000-00000000e101',
+      '00000000-0000-0000-0000-00000000e101', '{"nama":"X"}') $q$, false);
+select uji.coba('Pengembang: bisa menggabungkan dua jawaban',
+  $q$ select public.gabung_respons_event('00000000-0000-0000-0000-00000000e102',
+      '00000000-0000-0000-0000-00000000e101', '{"nama":"Muhammad Maxal","usia":"21–24","kegiatan":"Kuliah"}') $q$, true);
+reset role;
+select uji.cek('Gabung: jawaban yang disimpan berisi hasil gabungan',
+  (select answers->>'nama' = 'Muhammad Maxal' and answers->>'kegiatan' = 'Kuliah' from public.event_responses
+   where id = '00000000-0000-0000-0000-00000000e102'));
+select uji.cek('Gabung: jawaban ganda terhapus',
+  not exists (select 1 from public.event_responses where id = '00000000-0000-0000-0000-00000000e101'));
+select uji.cek('Gabung: ubah tercatat di jejak aktivitas',
+  exists (select 1 from public.jejak_aktivitas
+          where tabel = 'event_responses' and aksi = 'update'
+            and baris_id = '00000000-0000-0000-0000-00000000e102'));
+delete from public.event_responses where id in ('00000000-0000-0000-0000-00000000e102', '00000000-0000-0000-0000-00000000e103');
+
+-- Perapian nama (migrasi 20261207100000_rapikan_nama_kuesioner).
+select uji.cek('Rapikan nama: kapital tiap kata, sisanya kecil',
+  private.rapikan_nama_orang('  muhammad   RIZKY al-fatih ') = 'Muhammad Rizky Al-Fatih');
+select uji.cek('Rapikan nama: singkatan & apostrof',
+  private.rapikan_nama_orang('M. rizky nur''AINI') = 'M. Rizky Nur''aini');
+
 -- Setelah ditutup, anon langsung ditolak.
 set local role anon;
 select uji.coba('Anon: ditolak setelah event ditutup pengembang',
@@ -202,6 +248,6 @@ select uji.coba('Batas kiriman: anon ditolak saat penuh',
 reset role;
 
 select ok(lulus, nama || coalesce(' — ' || catatan, '')) from uji.hasil order by no;
-select cmp_ok((select count(*)::int from uji.hasil), '>=', 29, 'Jumlah skenario kuesioner event');
+select cmp_ok((select count(*)::int from uji.hasil), '>=', 40, 'Jumlah skenario kuesioner event');
 select * from finish();
 rollback;

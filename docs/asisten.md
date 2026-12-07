@@ -107,9 +107,82 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   dukungan & suara) supaya bisa dicetak/PDF sekaligus ditayangkan ke
   pemateri, peserta, pengurus, dan panitia lewat tombol "Tampilkan di
   layar" (`TombolLayar`: layar penuh, slide diperbesar, pindah dengan
-  panah). Kop memakai lambang desa saja (`KopDokumen logo="mark"`).
+  panah). Kop memakai logo KMM Bekasi Timur (`logoKustom`).
   Ubin "kemungkinan isian ganda" tidak ditayangkan (urusan internal, ada di
-  rekap pengembang); jawaban terbuka dikutip tanpa nama.
+  rekap pengembang); jawaban terbuka dikutip tanpa nama, dan nama orang yang
+  ikut tertulis di dalamnya disamarkan jadi "(nama)" (`penyamarNama()`).
+- Metode Catatan Asisten kuesioner (dimutakhirkan 6 Des 2026 dengan 166
+  jawaban nyata; tetap statistika dasar & algoritma, tanpa aljabar linear):
+  - **Importance–Performance Analysis** (Martilla & James) dengan
+    kepentingan *turunan*: keterkaitan nilai tiap aspek pengajian dengan
+    kehadiran (korelasi peringkat Spearman) × rata-rata nilainya; kuadran
+    dibagi median → "Prioritas perbaikan" (keterkaitan tinggi, nilai rendah)
+    dan "Pertahankan".
+  - **Segmentasi**: yang *kadang-kadang hadir* dibandingkan dengan yang
+    rutin (uji eksak Fisher) → kendala khas, waktu yang menjangkau mereka
+    (TURF rakus), format favorit. Juga yang *belum siap menikah* → tantangan
+    & dukungan yang paling dibutuhkan.
+  - **TURF** (total unduplicated reach) untuk waktu dan pasangan format.
+  - **Analisis tematik** jawaban terbuka berbasis kamus
+    (`src/lib/kuesioner/tema.ts`), menggantikan hitung kata satu per satu.
+  - Pola "jika … maka …" kini diuji **Fisher + koreksi Benjamini–Hochberg**
+    (`aturanAsosiasi`, `maksQ: 0,1`), juga di Asisten kehadiran, supaya pola
+    kebetulan tersaring. Alat di `src/lib/matematika/statistik.ts`
+    (`korelasiSpearman`, `ujiFisher`, `koreksiBH`, `koefisienPhi`, `kekuatan`).
+  - Saran jam pengumuman hanya muncul bila pengisian tersebar ≥ 2 hari.
+  - Slide Catatan Asisten memuat 4 butir teratas per kolom; laporan lengkap
+    memuat semuanya.
+- Pilihan ekspor (`src/lib/kuesioner/cakupan.ts`): tingkat **daerah**
+  (otomatis merekap semua desa & kelompok), **desa**, atau **kelompok**,
+  dan format **laporan ringkas** (slide di atas, anonim, judul kop
+  "Laporan Ringkas Hasil Kuesioner") atau **laporan lengkap**
+  (`LaporanKuesionerLengkap`, bertanda RAHASIA: rekap per desa & kelompok,
+  setiap pertanyaan, yang bersedia terlibat beserta nama & WhatsApp,
+  jawaban terbuka **tanpa nama**, hanya desa/kelompok, dengan nama di
+  dalam isian disamarkan; tanpa jawaban per responden supaya laporan tidak
+  terlalu tebal) untuk diserahkan ke pengurus kelompok/desa/daerah yang
+  berwenang. Jawaban yang menyangkut pengurus (mis. usul mengganti ketua;
+  `menyangkutPengurus()`) tidak dikutip di slide maupun laporan
+  desa/kelompok (cukup jumlahnya), karena laporan itu juga diolah pengurus
+  setempat; hanya laporan lengkap tingkat daerah yang memuatnya, bertanda
+  desa saja. Logo laporan: logo KMM Bekasi Timur berwarna (`LogoKuesioner`,
+  `public/brand/kmm/`). Keahlian berejaan beda digabung
+  (`daftarKeahlian()`), isian kosong tidak dikutip di slide.
+- Kop kedua laporan kuesioner: judul di kiri, logo KMM di kanan
+  (`KopDokumen logoKanan`); kepala slide juga (nomor halaman lalu logo).
+- **Isian ganda** (`src/lib/kuesioner/ganda.ts`, 7 Des 2026): satu orang bisa
+  mengisi dua kali dengan nama berbeda. Pencocokan rekaman ala
+  Fellegi–Sunter tanpa pembelajaran mesin: (1) *blocking* desa + kelompok +
+  jenis kelamin (blok > 150 dipecah per rentang usia) supaya kerja mendekati
+  O(n); (2) skor bukti dalam bit = nama (sama/salah ketik Jaro–Winkler/
+  terkandung, nama beda hanya −2 karena bisa nama panggilan) + WhatsApp
+  sama/beda + perangkat sama + bobot jawaban **berdasarkan kelangkaan**
+  (log2 peluang sama bila orang yang sama ÷ peluang sama kebetulan, dari
+  sebaran seluruh respons); (3) union-find menjadi gugus. Ambang "mungkin"
+  6, "sangat mungkin" 14, dikalibrasi dengan 166 jawaban nyata (pasangan
+  beda orang median −20; isian ulang simulasi median 17; 3.000 respons acak
+  → 5 tanda keliru) dan diuji 20.000 respons (±2–4 detik). Di
+  `/dev/event/[slug]` muncul kartu "Kemungkinan isian ganda": perbedaan
+  jawaban berdampingan, pilih per pertanyaan (pilihan ganda boleh
+  "gabungan keduanya"), lalu **Gabungkan** → RPC `gabung_respons_event`
+  (migrasi `20261207090000_gabung_respons_event`: ubah isian terbaru +
+  hapus yang lama dalam satu transaksi, hanya `sistem.kelola`, tercatat di
+  Jejak aktivitas). Ubin laporan lengkap & kolom CSV memakai deteksi ini.
+- Laporan lengkap (koreksi Reno, 7 Des 2026): jawaban terbuka menampilkan
+  **nama responden** + desa/kelompok; isian yang menyangkut pengurus tetap
+  dipisah (tingkat daerah saja, tanpa nama) dan isian berkata kasar
+  disensor tanpa nama. Nama orang lain di dalam isian tetap disamarkan.
+- **Kata kasar** (`src/lib/teks/kata-kasar.ts`): daftar makian Indonesia,
+  Jawa, Sunda, gaul & Inggris (termasuk plesetan angka/simbol, huruf
+  berulang, huruf dipisah spasi/titik). Form kuesioner menolak isian teks
+  yang memuatnya (klien & server, `PESAN_KATA_KASAR`); laporan menyensor
+  (`sensorKataKasar`) dan tidak mengutipnya di slide. Kata yang wajar di
+  pengajian (setan, iblis, kafir, bodoh) sengaja tidak dimasukkan.
+- **Nama dirapikan** (`rapikanNamaOrang`, `src/lib/teks/nama.ts`): huruf awal
+  tiap kata kapital, sisanya kecil (juga sesudah tanda hubung). Dipakai form
+  (saat pindah kolom), validasi server, dan tampilan; data lama lewat
+  migrasi `20261207100000_rapikan_nama_kuesioner`
+  (`private.rapikan_nama_orang`, aturan sama).
 - Catatan Asisten di dokumen cetak dikelompokkan menurut makna, bukan nama
   metode: **Perlu perhatian** (merah muda), **Sudah baik** (hijau), **Saran
   langkah** (biru). Tiap butir diberi tanda kecil cara hitungnya. Bentuk
