@@ -143,7 +143,8 @@ function sel(v: unknown): string {
   return /[;"\n\r]/.test(aman) ? `"${aman.replaceAll('"', '""')}"` : aman;
 }
 
-export function responsKeCsv(baris: BarisRespons[], judul: string): string {
+/** `ganda` = id kemungkinan isian ganda (bawaannya kunci persis; halaman memakai `cariGanda`). */
+export function responsKeCsv(baris: BarisRespons[], judul: string, ganda: Set<string> = tandaGanda(baris)): string {
   const kolom: { header: string; ambil: (a: Jawaban) => unknown }[] = [
     { header: "nama", ambil: (a) => a.nama },
     { header: "desa", ambil: (a) => a.desa },
@@ -161,7 +162,6 @@ export function responsKeCsv(baris: BarisRespons[], judul: string): string {
   }
   kolom.push({ header: "whatsapp", ambil: (a) => a.whatsapp }, { header: "versi", ambil: (a) => a.versi });
 
-  const ganda = tandaGanda(baris);
   const header = ["waktu_kirim", ...kolom.map((k) => k.header), "kemungkinan_ganda", "id"];
   const isi = baris.map((b) =>
     [

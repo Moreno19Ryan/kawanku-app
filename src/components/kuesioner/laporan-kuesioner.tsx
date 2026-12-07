@@ -43,7 +43,6 @@ function Slide({ judul, sub, no, total, children }: { judul: string; sub: string
     <div data-slide className="break-after-page last:break-after-auto [:fullscreen_&]:flex [:fullscreen_&]:h-dvh [:fullscreen_&]:snap-start [:fullscreen_&]:items-center [:fullscreen_&]:justify-center">
       <section className="mx-auto flex h-[210mm] w-[297mm] shrink-0 flex-col overflow-hidden bg-paper px-[11mm] py-[9mm] text-paper-fg shadow-sm [zoom:var(--skala,1)] print:shadow-none">
         <header className="mb-[5mm] flex items-center gap-3 border-b-2 border-paper-aksen pb-[3mm]">
-          <LogoKuesioner tinggi={26} />
           <div className="min-w-0 flex-1">
             <h2 className="text-[18pt] leading-tight font-bold text-paper-aksen">{judul}</h2>
             <p className="text-[8.5pt] text-paper-muted">{sub}</p>
@@ -51,6 +50,7 @@ function Slide({ judul, sub, no, total, children }: { judul: string; sub: string
           <p className="text-[8pt] text-paper-muted tabular-nums">
             {no}/{total}
           </p>
+          <LogoKuesioner tinggi={26} />
         </header>
         <div className="flex min-h-0 flex-1 flex-col gap-[4mm]">{children}</div>
       </section>
@@ -194,7 +194,7 @@ export function LaporanKuesioner({
         {/* 1. Ringkasan */}
         <div data-slide className="break-after-page last:break-after-auto [:fullscreen_&]:flex [:fullscreen_&]:h-dvh [:fullscreen_&]:snap-start [:fullscreen_&]:items-center [:fullscreen_&]:justify-center">
           <section className="mx-auto flex h-[210mm] w-[297mm] shrink-0 flex-col gap-[5mm] overflow-hidden bg-paper px-[11mm] py-[9mm] text-paper-fg shadow-sm [zoom:var(--skala,1)] print:shadow-none">
-            <KopDokumen judul="Laporan Ringkas Hasil Kuesioner" keterangan={`${judul} · ${cakupan} · ${periode}`} logoKustom={<LogoKuesioner tinggi={40} />} />
+            <KopDokumen judul="Laporan Ringkas Hasil Kuesioner" keterangan={`${judul} · ${cakupan} · ${periode}`} logoKustom={<LogoKuesioner tinggi={40} />} logoKanan />
             <div className="grid grid-cols-5 gap-[3mm]">
               <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={`dari ${a.jumlahDesa} desa`} />
               <Ubin
@@ -335,7 +335,7 @@ export function LaporanKuesioner({
               <p className="text-[9pt] text-paper-muted">Belum ada jawaban terbuka.</p>
             )}
           </Panel>
-          <footer className="grid shrink-0 grid-cols-[1fr_auto] items-center gap-[6mm] rounded-[2.5mm] bg-paper-aksen-soft px-[5mm] py-[3mm]">
+          <footer className="grid shrink-0 grid-cols-[1fr_auto] items-end gap-[6mm] rounded-[2.5mm] bg-paper-aksen-soft px-[5mm] py-[3mm]">
             <div>
               <p className="text-[11pt] font-semibold text-paper-aksen">
                 Alhamdulillah Jazakumullahu Khoiro kepada seluruh muda-mudi yang sudah mengisi.
@@ -346,12 +346,11 @@ export function LaporanKuesioner({
                 merah perlu tindakan.
               </p>
             </div>
-            <div className="flex flex-col items-end gap-[1.5mm] text-right">
-              <LogoKuesioner tinggi={24} />
-              <p className="text-[7pt] whitespace-nowrap text-paper-muted">
-                Disusun otomatis oleh KawanKu · {tanggalJam(new Date().toISOString())}
-              </p>
-            </div>
+            <p className="text-right text-[7.5pt] whitespace-nowrap text-paper-muted">
+              Disusun otomatis oleh KawanKu
+              <br />
+              {tanggalJam(new Date().toISOString())}
+            </p>
           </footer>
         </Slide>
       </div>

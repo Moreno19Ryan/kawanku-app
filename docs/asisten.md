@@ -148,6 +148,26 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   desa saja. Logo laporan: logo KMM Bekasi Timur berwarna (`LogoKuesioner`,
   `public/brand/kmm/`). Keahlian berejaan beda digabung
   (`daftarKeahlian()`), isian kosong tidak dikutip di slide.
+- Kop kedua laporan kuesioner: judul di kiri, logo KMM di kanan
+  (`KopDokumen logoKanan`); kepala slide juga (nomor halaman lalu logo).
+- **Isian ganda** (`src/lib/kuesioner/ganda.ts`, 7 Des 2026): satu orang bisa
+  mengisi dua kali dengan nama berbeda. Pencocokan rekaman ala
+  Fellegi–Sunter tanpa pembelajaran mesin: (1) *blocking* desa + kelompok +
+  jenis kelamin (blok > 150 dipecah per rentang usia) supaya kerja mendekati
+  O(n); (2) skor bukti dalam bit = nama (sama/salah ketik Jaro–Winkler/
+  terkandung, nama beda hanya −2 karena bisa nama panggilan) + WhatsApp
+  sama/beda + perangkat sama + bobot jawaban **berdasarkan kelangkaan**
+  (log2 peluang sama bila orang yang sama ÷ peluang sama kebetulan, dari
+  sebaran seluruh respons); (3) union-find menjadi gugus. Ambang "mungkin"
+  6, "sangat mungkin" 14, dikalibrasi dengan 166 jawaban nyata (pasangan
+  beda orang median −20; isian ulang simulasi median 17; 3.000 respons acak
+  → 5 tanda keliru) dan diuji 20.000 respons (±2–4 detik). Di
+  `/dev/event/[slug]` muncul kartu "Kemungkinan isian ganda": perbedaan
+  jawaban berdampingan, pilih per pertanyaan (pilihan ganda boleh
+  "gabungan keduanya"), lalu **Gabungkan** → RPC `gabung_respons_event`
+  (migrasi `20261207090000_gabung_respons_event`: ubah isian terbaru +
+  hapus yang lama dalam satu transaksi, hanya `sistem.kelola`, tercatat di
+  Jejak aktivitas). Ubin laporan lengkap & kolom CSV memakai deteksi ini.
 - Catatan Asisten di dokumen cetak dikelompokkan menurut makna, bukan nama
   metode: **Perlu perhatian** (merah muda), **Sudah baik** (hijau), **Saran
   langkah** (biru). Tiap butir diberi tanda kecil cara hitungnya. Bentuk

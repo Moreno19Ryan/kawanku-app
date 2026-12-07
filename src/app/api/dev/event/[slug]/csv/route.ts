@@ -1,5 +1,6 @@
 import { getAdminSaatIni, punyaIzin } from "@/lib/auth/admin";
 import { getRekapEvent } from "@/lib/kuesioner/dev";
+import { cariGanda, idGanda } from "@/lib/kuesioner/ganda";
 import { responsKeCsv } from "@/lib/kuesioner/rekap";
 
 /**
@@ -17,7 +18,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/dev/event/[
   if ("galat" in rekap) return Response.json(rekap, { status: 500 });
 
   const tanggal = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
-  return new Response(responsKeCsv(rekap.baris, `${rekap.event.title} · diekspor ${tanggal}`), {
+  return new Response(responsKeCsv(rekap.baris, `${rekap.event.title} · diekspor ${tanggal}`, idGanda(cariGanda(rekap.baris))), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${rekap.event.slug}-${tanggal}.csv"`,

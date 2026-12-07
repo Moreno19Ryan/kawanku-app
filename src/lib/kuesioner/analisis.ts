@@ -23,7 +23,8 @@ import { DESA_BEKASI_TIMUR, TOTAL_KELOMPOK } from "@/config/wilayah-bekasi-timur
 import type { Temuan } from "@/lib/asisten/catatan";
 import { aturanAsosiasi, cakupanRakus } from "@/lib/matematika/logika";
 import { desimal, kekuatan, korelasiSpearman, kuantil, rataRata, ringkas, selangWilson, ujiFisher, type Ringkasan } from "@/lib/matematika/statistik";
-import { daftarTeksBebas, hitungOpsi, namaDesa, namaKelompok, tandaGanda, type BarisRespons } from "./rekap";
+import { cariGanda, idGanda } from "./ganda";
+import { daftarTeksBebas, hitungOpsi, namaDesa, namaKelompok, type BarisRespons } from "./rekap";
 import { hitungTema } from "./tema";
 import { LAINNYA, LANGKAH, type Jawaban } from "./usia-mandiri";
 
@@ -331,7 +332,7 @@ export function analisisKuesioner(baris: BarisRespons[], opsi: OpsiAnalisis = {}
     jumlahDesa: perDesa.size,
     kelompokTerwakili: kelompok.size,
     totalKelompok: opsi.totalKelompok ?? TOTAL_KELOMPOK,
-    kemungkinanGanda: tandaGanda(baris).size,
+    kemungkinanGanda: idGanda(cariGanda(baris)).size,
     hadirRutin: skorHadir.length ? skorHadir.filter((s) => s >= 4).length / skorHadir.length : null,
     profil,
     pertanyaan,
