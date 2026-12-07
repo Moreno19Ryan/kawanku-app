@@ -108,7 +108,7 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   pemateri, peserta, pengurus, dan panitia lewat tombol "Tampilkan di
   layar" (`TombolLayar`: layar penuh, slide diperbesar, pindah dengan
   panah). Kop memakai logo KMM Bekasi Timur (`logoKustom`).
-  Ubin "kemungkinan isian ganda" tidak ditayangkan (urusan internal, ada di
+  Ubin "kemungkinan orang yang sama" tidak ditayangkan (urusan internal, ada di
   rekap pengembang); jawaban terbuka dikutip tanpa nama, dan nama orang yang
   ikut tertulis di dalamnya disamarkan jadi "(nama)" (`penyamarNama()`).
 - Metode Catatan Asisten kuesioner (dimutakhirkan 6 Des 2026 dengan 166
@@ -162,7 +162,7 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   6, "sangat mungkin" 14, dikalibrasi dengan 166 jawaban nyata (pasangan
   beda orang median −20; isian ulang simulasi median 17; 3.000 respons acak
   → 5 tanda keliru) dan diuji 20.000 respons (±2–4 detik). Di
-  `/dev/event/[slug]` muncul kartu "Kemungkinan isian ganda": perbedaan
+  `/dev/event/[slug]` muncul kartu "Kemungkinan orang yang sama": perbedaan
   jawaban berdampingan, pilih per pertanyaan (pilihan ganda boleh
   "gabungan keduanya"), lalu **Gabungkan** → RPC `gabung_respons_event`
   (migrasi `20261207090000_gabung_respons_event`: ubah isian terbaru +
@@ -172,6 +172,19 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   **nama responden** + desa/kelompok; isian yang menyangkut pengurus tetap
   dipisah (tingkat daerah saja, tanpa nama) dan isian berkata kasar
   disensor tanpa nama. Nama orang lain di dalam isian tetap disamarkan.
+- Laporan per desa & tata letak cetak (koreksi Reno, 7 Des 2026):
+  - "Ganda" = **kemungkinan orang yang sama** (bukan isian yang sama). Nama
+    dicocokkan sebagai nama lengkap, nama pendek (terkandung), atau **nama
+    panggilan** (`panggilanDari()`: ≥ 3 huruf, berurutan di kata lain, awal
+    3 huruf/akhir 2 huruf sama, mis. "Iky"/"Rizky", "Jar"/"Fajar"; +3 bit).
+    Laporan lengkap memuat bagian "Kemungkinan orang yang sama" (nama, desa ·
+    kelompok, waktu, alasan) bila ada; ringkas tetap tidak.
+  - Ekspor satu desa: `perKelompok` (semua kelompok desa itu, termasuk 0)
+    menggantikan panel "Asal desa" di slide 1 dan tampil di atas rekap
+    wilayah laporan lengkap.
+  - Cetak laporan lengkap mengikuti isi: rekap pertanyaan memakai grid 3
+    kolom (bukan CSS columns yang menyisakan halaman kosong), tabel boleh
+    terpotong antarbaris, Catatan Asisten hanya menahan per butir.
 - **Kata kasar** (`src/lib/teks/kata-kasar.ts`): daftar makian Indonesia,
   Jawa, Sunda, gaul & Inggris (termasuk plesetan angka/simbol, huruf
   berulang, huruf dipisah spasi/titik). Form kuesioner menolak isian teks

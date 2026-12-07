@@ -114,6 +114,8 @@ export function LaporanKuesionerLengkap({
     const r = a.penilaian.map((p) => p.ringkas.rataRata).filter((v): v is number => v != null);
     return r.length ? r.reduce((x, y) => x + y, 0) / r.length : null;
   })();
+  let nomor = 0;
+  const no = () => ++nomor;
   const siap = a.kesiapan?.ringkas.n ? (a.kesiapan.sebaran[3] + a.kesiapan.sebaran[4]) / a.kesiapan.ringkas.n : null;
 
   return (
@@ -144,15 +146,30 @@ export function LaporanKuesionerLengkap({
         </p>
 
         <div className="mt-[5mm] grid grid-cols-6 gap-[3mm]">
-          <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={`${a.jumlahDesa} desa`} />
+          <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={a.perKelompok ? `Desa ${a.perKelompok.desa}` : `${a.jumlahDesa} desa`} />
           <Ubin label="Kelompok terwakili" nilai={`${a.kelompokTerwakili}/${a.totalKelompok}`} nada="cukup" />
           <Ubin label="Hadir rutin" nilai={pr(a.hadirRutin)} nada={nadaRutin(a.hadirRutin)} ket="hampir selalu / sering" />
           <Ubin label="Rata-rata penilaian" nilai={rataNilai == null ? "–" : desimal(rataNilai, 2)} nada={nadaSkala(rataNilai)} ket="dari 5" />
           <Ubin label="Merasa siap menikah" nilai={pr(siap)} nada="cukup" ket="nilai 4–5" />
-          <Ubin label="Kemungkinan isian ganda" nilai={String(a.kemungkinanGanda)} nada={a.kemungkinanGanda ? "waspada" : "baik"} ket="nama/jawaban mirip, wilayah sama" />
+          <Ubin
+            label="Kemungkinan orang yang sama"
+            nilai={String(a.orangSama.length)}
+            nada={a.orangSama.length ? "waspada" : "baik"}
+            ket={a.orangSama.length ? `${a.orangSama.reduce((j, g) => j + g.ids.length, 0)} isian, lihat bagian 2` : "tidak ada yang terdeteksi"}
+          />
         </div>
 
-        <Judul>1. Rekap per desa & kelompok</Judul>
+        <Judul>{no()}. Rekap per desa & kelompok</Judul>
+        {a.perKelompok && (
+          <p className="mb-[2mm] flex flex-wrap gap-x-[4mm] gap-y-[1mm] text-[9pt]">
+            <span className="text-paper-muted">Kelompok yang mengisi:</span>
+            {a.perKelompok.kelompok.map((k) => (
+              <span key={k.kelompok} className={k.jumlah ? "" : "text-paper-muted"}>
+                {k.kelompok}: <b className="tabular-nums">{k.jumlah}</b>
+              </span>
+            ))}
+          </p>
+        )}
         <table className="w-full border-collapse text-[8.5pt]">
           <thead>
             <tr>
@@ -185,18 +202,61 @@ export function LaporanKuesionerLengkap({
           </tbody>
         </table>
 
-        <Judul>2. Catatan Asisten KawanKu</Judul>
+        {a.orangSama.length > 0 && (
+          <>
+            <Judul>{no()}. Kemungkinan orang yang sama ({a.orangSama.length})</Judul>
+            <p className="mb-[2mm] text-[8pt] text-paper-muted">
+              Isian dari desa, kelompok, dan jenis kelamin yang sama dengan nama lengkap/pendek/panggilan yang mirip dan jawaban yang
+              mirip. Bukan kepastian: mohon dicek dulu. Bila memang orang yang sama, isiannya bisa digabungkan di halaman rekap event.
+            </p>
+            <table className="w-full border-collapse text-[8.5pt]">
+              <thead>
+                <tr>
+                  <th className={`${TH} w-[30mm]`}>Tingkat</th>
+                  <th className={TH}>Isian (urut waktu)</th>
+                  <th className={TH}>Alasan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {a.orangSama.map((g) => (
+                  <tr key={g.ids.join("|")} className="break-inside-avoid">
+                    <td className={TD}>
+                      <Pil nada={g.tingkat === "sangat mungkin" ? "bahaya" : "waspada"}><span className="whitespace-nowrap">{g.tingkat === "sangat mungkin" ? "Sangat mungkin" : "Mungkin"}</span></Pil>
+                    </td>
+                    <td className={TD}>
+                      {g.ids.map((id) => {
+                        const b = peta.get(id);
+                        return (
+                          <p key={id}>
+                            <span className="font-medium">{String(b?.answers.nama ?? "") || "Tanpa nama"}</span>
+                            <span className="text-paper-muted">
+                              {" "}
+                              · {b ? `${namaDesa(b.answers)} · ${namaKelompok(b.answers)} · ${tanggalJam(b.created_at)}` : ""}
+                            </span>
+                          </p>
+                        );
+                      })}
+                    </td>
+                    <td className={TD}>{g.pasangan[0]?.alasan.join("; ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+
+        <Judul>{no()}. Catatan Asisten KawanKu</Judul>
         <CatatanAsisten temuan={a.catatan} tampilCara={false} />
 
-        <Judul>3. Rekap setiap pertanyaan</Judul>
-        <div className="columns-3 gap-[3mm] [&>*]:mb-[3mm]">
+        <Judul>{no()}. Rekap setiap pertanyaan</Judul>
+        <div className="grid grid-cols-3 items-start gap-[3mm]">
           {[...a.profil, ...a.pertanyaan]
             .sort((x, y) => parseFloat(x.no) - parseFloat(y.no) || x.no.localeCompare(y.no))
             .map((t) => (
               <TabelOpsiKecil key={t.key} t={t} />
             ))}
         </div>
-        <table className="mt-[2mm] w-full border-collapse text-[8.5pt] break-inside-avoid">
+        <table className="mt-[3mm] w-full border-collapse text-[8.5pt]">
           <thead>
             <tr>
               <th className={TH}>Penilaian (1–5)</th>
@@ -211,7 +271,7 @@ export function LaporanKuesionerLengkap({
           </thead>
           <tbody>
             {[...a.penilaian, ...(a.kesiapan ? [{ ...a.kesiapan, label: "Kesiapan menikah" }] : [])].map((s) => (
-              <tr key={s.key}>
+              <tr key={s.key} className="break-inside-avoid">
                 <td className={TD}>{s.label}</td>
                 <td className={`${TD} text-right`}>
                   {s.ringkas.rataRata == null ? "–" : <Pil nada={nadaSkala(s.ringkas.rataRata)}>{desimal(s.ringkas.rataRata, 2)}</Pil>}
@@ -227,7 +287,7 @@ export function LaporanKuesionerLengkap({
           </tbody>
         </table>
 
-        <Judul>4. Bersedia terlibat ({terlibat.length} orang)</Judul>
+        <Judul>{no()}. Bersedia terlibat ({terlibat.length} orang)</Judul>
         {terlibat.length ? (
           <table className="w-full border-collapse text-[8.5pt]">
             <thead>
@@ -259,7 +319,7 @@ export function LaporanKuesionerLengkap({
           <p className="text-paper-muted">Belum ada.</p>
         )}
 
-        <Judul>5. Jawaban terbuka</Judul>
+        <Judul>{no()}. Jawaban terbuka</Judul>
         {teksBebas.length ? (
           teksBebas.map((s) => (
             <section key={s.label} className="mb-[4mm]">
@@ -275,7 +335,9 @@ export function LaporanKuesionerLengkap({
                     return (
                       <tr key={x.id} className="break-inside-avoid">
                         <td className={`${TD} w-[38mm] ${kasar ? "text-paper-muted italic" : "font-medium"}`}>{kasar ? "Tanpa nama" : x.nama || "–"}</td>
-                        <td className={`${TD} w-[40mm] text-paper-muted`}>{b ? `${namaDesa(b.answers)} · ${namaKelompok(b.answers)}` : ""}</td>
+                        <td className={`${TD} ${a.perKelompok ? "w-[24mm]" : "w-[48mm]"} text-paper-muted`}>
+                          {b ? (a.perKelompok ? namaKelompok(b.answers) : `${namaDesa(b.answers)} · ${namaKelompok(b.answers)}`) : ""}
+                        </td>
                         <td className={TD}>{sensorKataKasar(samar(x.teks))}</td>
                       </tr>
                     );
@@ -290,8 +352,8 @@ export function LaporanKuesionerLengkap({
 
         {tentangPengurus.length > 0 &&
           (masukanPengurus ? (
-            <section className="break-inside-avoid">
-              <Judul>6. Masukan tentang pengurus ({tentangPengurus.length})</Judul>
+            <section>
+              <Judul>{no()}. Masukan tentang pengurus ({tentangPengurus.length})</Judul>
               <p className="mb-[2mm] rounded-[2mm] border border-paper-waspada/40 bg-paper-waspada-soft px-[4mm] py-[2mm] text-[8pt] text-paper-waspada">
                 Jawaban terbuka yang menyangkut pengurus. Hanya dimuat di laporan tingkat daerah dan tidak disertakan di laporan
                 desa/kelompok. Mohon disikapi dengan bijak dan dibahas di tingkat yang tepat.

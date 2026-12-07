@@ -196,7 +196,7 @@ export function LaporanKuesioner({
           <section className="mx-auto flex h-[210mm] w-[297mm] shrink-0 flex-col gap-[5mm] overflow-hidden bg-paper px-[11mm] py-[9mm] text-paper-fg shadow-sm [zoom:var(--skala,1)] print:shadow-none">
             <KopDokumen judul="Laporan Ringkas Hasil Kuesioner" keterangan={`${judul} · ${cakupan} · ${periode}`} logoKustom={<LogoKuesioner tinggi={40} />} logoKanan />
             <div className="grid grid-cols-5 gap-[3mm]">
-              <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={`dari ${a.jumlahDesa} desa`} />
+              <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={a.perKelompok ? `Desa ${a.perKelompok.desa}` : `dari ${a.jumlahDesa} desa`} />
               <Ubin
                 label="Kelompok terwakili"
                 nilai={`${a.kelompokTerwakili}/${a.totalKelompok}`}
@@ -226,17 +226,31 @@ export function LaporanKuesioner({
               <Ubin label="Merasa siap menikah" nilai={pr(siap)} nada={siap == null ? "netral" : siap >= 0.5 ? "baik" : "cukup"} ket="nilai 4–5 dari 5" />
             </div>
             <div className="grid min-h-0 flex-1 grid-cols-3 gap-[4mm]">
-              <Panel judul="Asal desa" ket={`${a.jumlahDesa} desa`}>
-                <ul className="flex flex-col gap-[2.6mm] text-[10.5pt]">
-                  {a.wilayah.slice(0, 11).map((w) => (
-                    <li key={w.desa} className="grid grid-cols-[minmax(0,1fr)_34mm_10mm] items-center gap-2">
-                      <span className="truncate">{w.desa}</span>
-                      <Batang tebal persen={a.n ? (w.jumlah / a.n) * 100 : 0} />
-                      <span className="text-right font-semibold tabular-nums">{w.jumlah}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
+              {a.perKelompok ? (
+                <Panel judul="Kelompok yang mengisi" ket={`${a.perKelompok.kelompok.filter((k) => k.jumlah > 0).length} dari ${a.perKelompok.kelompok.length} kelompok`}>
+                  <ul className="flex flex-col gap-[2.6mm] text-[10.5pt]">
+                    {a.perKelompok.kelompok.map((k) => (
+                      <li key={k.kelompok} className="grid grid-cols-[minmax(0,1fr)_34mm_10mm] items-center gap-2">
+                        <span className={`truncate ${k.jumlah ? "" : "text-paper-muted"}`}>{k.kelompok}</span>
+                        <Batang tebal persen={a.n ? (k.jumlah / a.n) * 100 : 0} />
+                        <span className="text-right font-semibold tabular-nums">{k.jumlah}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              ) : (
+                <Panel judul="Asal desa" ket={`${a.jumlahDesa} desa`}>
+                  <ul className="flex flex-col gap-[2.6mm] text-[10.5pt]">
+                    {a.wilayah.slice(0, 11).map((w) => (
+                      <li key={w.desa} className="grid grid-cols-[minmax(0,1fr)_34mm_10mm] items-center gap-2">
+                        <span className="truncate">{w.desa}</span>
+                        <Batang tebal persen={a.n ? (w.jumlah / a.n) * 100 : 0} />
+                        <span className="text-right font-semibold tabular-nums">{w.jumlah}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              )}
               <div className="flex min-h-0 flex-col gap-[4mm]">
                 {panelOpsi("usia")}
                 {panelOpsi("jenis_kelamin")}

@@ -19,12 +19,12 @@
  * - analisis tematik jawaban terbuka berbasis kamus (`./tema`);
  * - aturan: "jika A maka B" (support, confidence, lift, q ≤ 0,1).
  */
-import { DESA_BEKASI_TIMUR, TOTAL_KELOMPOK } from "@/config/wilayah-bekasi-timur";
+import { DESA_BEKASI_TIMUR, TOTAL_KELOMPOK, kelompokDesa } from "@/config/wilayah-bekasi-timur";
 import type { Temuan } from "@/lib/asisten/catatan";
 import { aturanAsosiasi, cakupanRakus } from "@/lib/matematika/logika";
 import { desimal, kekuatan, korelasiSpearman, kuantil, rataRata, ringkas, selangWilson, ujiFisher, type Ringkasan } from "@/lib/matematika/statistik";
 import { adaKataKasar } from "@/lib/teks/kata-kasar";
-import { cariGanda, idGanda } from "./ganda";
+import { cariGanda, type GugusGanda } from "./ganda";
 import { daftarTeksBebas, hitungOpsi, namaDesa, namaKelompok, type BarisRespons } from "./rekap";
 import { hitungTema } from "./tema";
 import { LAINNYA, LANGKAH, type Jawaban } from "./usia-mandiri";
@@ -57,7 +57,8 @@ export type AnalisisKuesioner = {
   jumlahDesa: number;
   kelompokTerwakili: number;
   totalKelompok: number;
-  kemungkinanGanda: number;
+  /** Gugus isian yang kemungkinan dari orang yang sama (`cariGanda`). */
+  orangSama: GugusGanda[];
   /** Bagian responden yang hadir hampir selalu/sering (0..1), null bila kosong. */
   hadirRutin: number | null;
   profil: TabelPertanyaan[];
@@ -65,6 +66,11 @@ export type AnalisisKuesioner = {
   kesiapan: StatSkala | null;
   penilaian: StatSkala[];
   wilayah: { desa: string; jumlah: number }[];
+  /**
+   * Bila semua responden dari satu desa: jumlah per kelompok (semua kelompok
+   * desa itu, termasuk yang belum mengisi = 0). Null bila lebih dari satu desa.
+   */
+  perKelompok: { desa: string; kelompok: { kelompok: string; jumlah: number }[] } | null;
   /** Jawaban terbuka tanpa nama; teks yang sama digabung; masukan tentang pengurus tidak ikut. */
   teksBebas: { label: string; isi: { teks: string; jumlah: number }[]; total: number }[];
   /** Keahlian per butir (sudah digabung) & jumlah responden yang mengisi. */
@@ -336,13 +342,14 @@ export function analisisKuesioner(baris: BarisRespons[], opsi: OpsiAnalisis = {}
     jumlahDesa: perDesa.size,
     kelompokTerwakili: kelompok.size,
     totalKelompok: opsi.totalKelompok ?? TOTAL_KELOMPOK,
-    kemungkinanGanda: idGanda(cariGanda(baris)).size,
+    orangSama: cariGanda(baris),
     hadirRutin: skorHadir.length ? skorHadir.filter((s) => s >= 4).length / skorHadir.length : null,
     profil,
     pertanyaan,
     kesiapan,
     penilaian,
     wilayah: [...perDesa.entries()].map(([desa, jumlah]) => ({ desa, jumlah })).sort((a, b) => b.jumlah - a.jumlah),
+    perKelompok: hitungPerKelompok(baris, perDesa),
     teksBebas: teksMentah.map((s) => ({ label: s.label, isi: gabungTeks(s.isi.map((x) => samar(x.teks))), total: s.isi.length })),
     keahlian: { isi: keahlian.map((k) => ({ ...k, teks: samar(k.teks) })), responden: baris.filter((b) => teks(b.answers.keahlian)).length },
     masukanPengurus,
@@ -359,6 +366,25 @@ export function analisisKuesioner(baris: BarisRespons[], opsi: OpsiAnalisis = {}
       nilaiAspek,
       aspek: mat?.baris ?? [],
     }),
+  };
+}
+
+/** Jumlah responden per kelompok bila semuanya dari satu desa terdaftar. */
+function hitungPerKelompok(baris: BarisRespons[], perDesa: Map<string, number>): AnalisisKuesioner["perKelompok"] {
+  if (perDesa.size !== 1) return null;
+  const desa = [...perDesa.keys()][0];
+  const daftar = kelompokDesa(desa);
+  if (!daftar.length) return null;
+  const jumlah = new Map(daftar.map((k) => [k, 0]));
+  for (const b of baris) {
+    const k = namaKelompok(b.answers) || "-";
+    jumlah.set(k, (jumlah.get(k) ?? 0) + 1);
+  }
+  return {
+    desa,
+    kelompok: [...jumlah.entries()]
+      .map(([kelompok, j]) => ({ kelompok: kelompok === "-" ? "Tanpa kelompok" : kelompok, jumlah: j }))
+      .sort((a, b) => a.kelompok.localeCompare(b.kelompok, "id", { numeric: true })),
   };
 }
 
