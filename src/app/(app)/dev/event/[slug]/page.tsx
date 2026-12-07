@@ -170,10 +170,10 @@ async function Isi({
           <Card>
             <h2 className="flex items-center gap-2 text-lg font-semibold">
               <TriangleAlert className="size-5 text-danger" aria-hidden />
-              Kemungkinan isian ganda ({gugus.length})
+              Kemungkinan orang yang sama ({gugus.length})
             </h2>
             <p className="mt-1 mb-4 text-sm text-muted">
-              Dideteksi otomatis dari desa, kelompok & jenis kelamin yang sama, lalu kemiripan nama, nomor WhatsApp, perangkat, dan
+              Dideteksi otomatis dari desa, kelompok & jenis kelamin yang sama, lalu kemiripan nama (lengkap, pendek, atau panggilan), nomor WhatsApp, perangkat, dan
               jawaban (pilihan yang jarang dipilih orang lain bernilai lebih). Nama boleh berbeda. Periksa dulu sebelum menggabungkan.
             </p>
             <DaftarGanda gugus={gugus} semua={semua} slug={slug} />
@@ -211,7 +211,7 @@ async function Isi({
               <h2 className="text-lg font-semibold">Daftar responden</h2>
               <p className="mt-1 mb-4 text-sm text-muted">
                 Ketuk nama untuk melihat jawaban lengkap dan tombol hapus (dua kali konfirmasi). Tanda <TriangleAlert className="inline size-4 text-danger" aria-label="ganda" /> =
-                kemungkinan isian ganda (lihat bagian Kemungkinan isian ganda).
+                kemungkinan diisi orang yang sama (lihat bagian Kemungkinan orang yang sama).
               </p>
               <DaftarResponden baris={baris} ganda={ganda} slug={slug} />
             </Card>
@@ -486,7 +486,7 @@ function DaftarResponden({ baris, ganda, slug }: { baris: BarisRespons[]; ganda:
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-1">
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5 font-medium">
-                  {ganda.has(b.id) ? <TriangleAlert className="size-4 shrink-0 text-danger" aria-label="Kemungkinan ganda" /> : null}
+                  {ganda.has(b.id) ? <TriangleAlert className="size-4 shrink-0 text-danger" aria-label="Kemungkinan orang yang sama" /> : null}
                   <span className="truncate">{rapikanNamaOrang(b.answers.nama) || "-"}</span>
                 </span>
                 <span className="block text-sm text-muted">

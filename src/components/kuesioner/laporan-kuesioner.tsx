@@ -156,6 +156,8 @@ export function LaporanKuesioner({
   const periode = a.pertama && a.terakhir ? (tgl(a.pertama) === tgl(a.terakhir) ? tgl(a.pertama) : `${tgl(a.pertama)} – ${tgl(a.terakhir)}`) : "belum ada jawaban";
   const t = (key: string) => a.pertanyaan.find((x) => x.key === key) ?? a.profil.find((x) => x.key === key);
   const terwakili = a.totalKelompok ? a.kelompokTerwakili / a.totalKelompok : 0;
+  // Laporan satu kelompok: panel asal desa/kelompok hanya berisi satu batang, jadi tidak ditampilkan.
+  const satuWilayah = a.totalKelompok === 1 && a.jumlahDesa <= 1;
   const siap = a.kesiapan?.ringkas.n ? (a.kesiapan.sebaran[3] + a.kesiapan.sebaran[4]) / a.kesiapan.ringkas.n : null;
   const suara = a.teksBebas.find((s) => s.label.startsWith("Satu hal"));
   // Isian kosong ("-", "Tidak ada") tidak ikut dikutip di layar.
@@ -196,7 +198,7 @@ export function LaporanKuesioner({
           <section className="mx-auto flex h-[210mm] w-[297mm] shrink-0 flex-col gap-[5mm] overflow-hidden bg-paper px-[11mm] py-[9mm] text-paper-fg shadow-sm [zoom:var(--skala,1)] print:shadow-none">
             <KopDokumen judul="Laporan Ringkas Hasil Kuesioner" keterangan={`${judul} · ${cakupan} · ${periode}`} logoKustom={<LogoKuesioner tinggi={40} />} logoKanan />
             <div className="grid grid-cols-5 gap-[3mm]">
-              <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={`dari ${a.jumlahDesa} desa`} />
+              <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={a.perKelompok ? `Desa ${a.perKelompok.desa}` : `dari ${a.jumlahDesa} desa`} />
               <Ubin
                 label="Kelompok terwakili"
                 nilai={`${a.kelompokTerwakili}/${a.totalKelompok}`}
@@ -225,18 +227,32 @@ export function LaporanKuesioner({
               />
               <Ubin label="Merasa siap menikah" nilai={pr(siap)} nada={siap == null ? "netral" : siap >= 0.5 ? "baik" : "cukup"} ket="nilai 4–5 dari 5" />
             </div>
-            <div className="grid min-h-0 flex-1 grid-cols-3 gap-[4mm]">
-              <Panel judul="Asal desa" ket={`${a.jumlahDesa} desa`}>
-                <ul className="flex flex-col gap-[2.6mm] text-[10.5pt]">
-                  {a.wilayah.slice(0, 11).map((w) => (
-                    <li key={w.desa} className="grid grid-cols-[minmax(0,1fr)_34mm_10mm] items-center gap-2">
-                      <span className="truncate">{w.desa}</span>
-                      <Batang tebal persen={a.n ? (w.jumlah / a.n) * 100 : 0} />
-                      <span className="text-right font-semibold tabular-nums">{w.jumlah}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
+            <div className={`grid min-h-0 flex-1 gap-[4mm] ${satuWilayah ? "grid-cols-2" : "grid-cols-3"}`}>
+              {satuWilayah ? null : a.perKelompok ? (
+                <Panel judul="Kelompok yang mengisi" ket={`${a.perKelompok.kelompok.filter((k) => k.jumlah > 0).length} dari ${a.perKelompok.kelompok.length} kelompok`}>
+                  <ul className="flex flex-col gap-[2.6mm] text-[10.5pt]">
+                    {a.perKelompok.kelompok.map((k) => (
+                      <li key={k.kelompok} className="grid grid-cols-[minmax(0,1fr)_34mm_10mm] items-center gap-2">
+                        <span className={`truncate ${k.jumlah ? "" : "text-paper-muted"}`}>{k.kelompok}</span>
+                        <Batang tebal persen={a.n ? (k.jumlah / a.n) * 100 : 0} />
+                        <span className="text-right font-semibold tabular-nums">{k.jumlah}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              ) : (
+                <Panel judul="Asal desa" ket={`${a.jumlahDesa} desa`}>
+                  <ul className="flex flex-col gap-[2.6mm] text-[10.5pt]">
+                    {a.wilayah.slice(0, 11).map((w) => (
+                      <li key={w.desa} className="grid grid-cols-[minmax(0,1fr)_34mm_10mm] items-center gap-2">
+                        <span className="truncate">{w.desa}</span>
+                        <Batang tebal persen={a.n ? (w.jumlah / a.n) * 100 : 0} />
+                        <span className="text-right font-semibold tabular-nums">{w.jumlah}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              )}
               <div className="flex min-h-0 flex-col gap-[4mm]">
                 {panelOpsi("usia")}
                 {panelOpsi("jenis_kelamin")}
@@ -323,7 +339,12 @@ export function LaporanKuesioner({
             className="flex-1"
           >
             {kutipan.length ? (
-              <ul className="columns-3 gap-[4mm] text-[10.5pt] leading-snug">
+              <ul
+                className={`gap-[4mm] leading-snug ${
+                  // Sedikit kutipan (laporan desa/kelompok): huruf lebih besar supaya slide tetap penuh & mudah dibaca.
+                  kutipan.length <= 4 ? "columns-2 text-[14pt]" : kutipan.length <= 9 ? "columns-3 text-[12.5pt]" : "columns-3 text-[10.5pt]"
+                }`}
+              >
                 {kutipan.slice(0, 18).map((x) => (
                   <li key={x.teks} className="mb-[3mm] break-inside-avoid rounded-[2mm] bg-paper-aksen-soft px-[3.5mm] py-[2.2mm]">
                     &ldquo;{x.teks.length > 160 ? `${x.teks.slice(0, 157).trimEnd()}…` : x.teks}&rdquo;

@@ -74,7 +74,7 @@ export function jaroWinkler(a: string, b: string): number {
   return jaro + awalan * 0.1 * (1 - jaro);
 }
 
-export type MiripNama = { skor: number; jenis: "sama" | "mirip" | "terkandung" | "beda" };
+export type MiripNama = { skor: number; jenis: "sama" | "mirip" | "terkandung" | "panggilan" | "beda" };
 
 /**
  * Kemiripan dua nama. "terkandung" = semua kata nama yang lebih pendek ada
@@ -102,7 +102,27 @@ function miripNamaRapi(a: string, b: string, ta: string[], tb: string[]): MiripN
   const skor = Math.max(utuh, perKata);
   if (skor >= 0.93) return { skor, jenis: "mirip" };
   if (terkandung) return { skor: Math.max(skor, 0.85), jenis: "terkandung" };
-  return { skor, jenis: skor >= 0.85 ? "mirip" : "beda" };
+  if (skor >= 0.85) return { skor, jenis: "mirip" };
+  // Nama panggilan: setiap kata nama yang lebih pendek cocok dengan salah satu
+  // kata nama yang lain, minimal satu lewat bentuk panggilan ("Iky" ~ "Rizky").
+  const cocokKata = (t: string) => panjang.some((u) => u === t || jaroWinkler(t, u) >= 0.93);
+  if (pendek.length > 0 && pendek.some((t) => panjang.some((u) => panggilanDari(t, u))) && pendek.every((t) => cocokKata(t) || panjang.some((u) => panggilanDari(t, u))))
+    return { skor: Math.max(skor, 0.8), jenis: "panggilan" };
+  return { skor, jenis: "beda" };
+}
+
+/**
+ * Apakah `t` mungkin nama panggilan dari kata `u`: minimal 3 huruf, lebih
+ * pendek, hurufnya muncul berurutan di `u`, dan berbagi awal (3 huruf) atau
+ * akhir (2 huruf). Contoh: "dim"/"dimas", "jar"/"fajar", "iky"/"rizky",
+ * "andi"/"andriansyah".
+ */
+export function panggilanDari(t: string, u: string): boolean {
+  if (t.length < 3 || t.length >= u.length) return false;
+  if (!(u.startsWith(t.slice(0, 3)) || u.endsWith(t.slice(-2)))) return false;
+  let i = 0;
+  for (const c of u) if (c === t[i]) i++;
+  return i === t.length;
 }
 
 // ---------------------------------------------------------------------
@@ -357,7 +377,10 @@ function skorFitur(x: Fitur, y: Fitur, m: ModelBobot, susunAlasan: boolean): { s
     catat("nama sangat mirip (kemungkinan salah ketik)");
   } else if (nama.jenis === "terkandung") {
     skor += 5;
-    catat("nama yang satu terkandung di nama yang lain");
+    catat("nama yang satu terkandung di nama yang lain (nama pendek)");
+  } else if (nama.jenis === "panggilan") {
+    skor += 3;
+    catat("kemungkinan nama panggilan");
   } else if (nama.skor < 0.6 && x.nama && y.nama) {
     // Hukuman kecil saja: orang yang sama bisa memakai nama panggilan.
     skor -= 2;

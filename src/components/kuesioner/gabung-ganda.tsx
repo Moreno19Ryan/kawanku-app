@@ -56,7 +56,7 @@ export function GabungGanda({
       ))}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Badge nada={tingkat === "sangat mungkin" ? "bahaya" : "utama"}>{tingkat === "sangat mungkin" ? "Sangat mungkin ganda" : "Mungkin ganda"}</Badge>
+        <Badge nada={tingkat === "sangat mungkin" ? "bahaya" : "utama"}>{tingkat === "sangat mungkin" ? "Sangat mungkin orang yang sama" : "Mungkin orang yang sama"}</Badge>
         <span className="text-sm text-muted">{alasan.join(" · ")}</span>
       </div>
 

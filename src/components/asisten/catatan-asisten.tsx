@@ -36,10 +36,10 @@ export function CatatanAsisten({
       {ada.length === 0 ? (
         <p className="text-[9pt] text-paper-muted">Belum ada catatan; data masih terlalu sedikit.</p>
       ) : (
-        <div className={kolom ? "grid flex-1 grid-cols-3 gap-3" : "flex flex-col gap-2"}>
+        <div className={kolom ? "grid flex-1 grid-cols-3 gap-3" : "space-y-2"}>
           {ada.map(({ nada, judul, Ikon, kotak, kepala }) => (
-            <div key={nada} className={`rounded-[2mm] break-inside-avoid ${kolom ? "px-4 py-3" : "px-3 py-2"} ${kotak}`}>
-              <p className={`mb-1 flex items-center gap-1.5 font-semibold ${kolom ? "text-[12pt]" : "text-[9.5pt]"} ${kepala}`}>
+            <div key={nada} className={`rounded-[2mm] ${kolom ? "break-inside-avoid px-4 py-3" : "px-3 py-2"} ${kotak}`}>
+              <p className={`mb-1 flex items-center gap-1.5 font-semibold break-after-avoid ${kolom ? "text-[12pt]" : "text-[9.5pt]"} ${kepala}`}>
                 <Ikon className="size-3.5" aria-hidden />
                 {judul}
               </p>
@@ -48,7 +48,7 @@ export function CatatanAsisten({
                   .filter((t) => t.nada === nada)
                   .slice(0, maks)
                   .map((t) => (
-                    <li key={t.judul}>
+                    <li key={t.judul} className="break-inside-avoid">
                       <span className="font-semibold">{t.judul}.</span> {t.isi}
                       {tampilCara && <span className="ml-1 text-[7pt] whitespace-nowrap text-paper-muted">· {t.cara}</span>}
                     </li>
