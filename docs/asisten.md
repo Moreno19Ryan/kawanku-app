@@ -168,6 +168,21 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   (migrasi `20261207090000_gabung_respons_event`: ubah isian terbaru +
   hapus yang lama dalam satu transaksi, hanya `sistem.kelola`, tercatat di
   Jejak aktivitas). Ubin laporan lengkap & kolom CSV memakai deteksi ini.
+- Laporan lengkap (koreksi Reno, 7 Des 2026): jawaban terbuka menampilkan
+  **nama responden** + desa/kelompok; isian yang menyangkut pengurus tetap
+  dipisah (tingkat daerah saja, tanpa nama) dan isian berkata kasar
+  disensor tanpa nama. Nama orang lain di dalam isian tetap disamarkan.
+- **Kata kasar** (`src/lib/teks/kata-kasar.ts`): daftar makian Indonesia,
+  Jawa, Sunda, gaul & Inggris (termasuk plesetan angka/simbol, huruf
+  berulang, huruf dipisah spasi/titik). Form kuesioner menolak isian teks
+  yang memuatnya (klien & server, `PESAN_KATA_KASAR`); laporan menyensor
+  (`sensorKataKasar`) dan tidak mengutipnya di slide. Kata yang wajar di
+  pengajian (setan, iblis, kafir, bodoh) sengaja tidak dimasukkan.
+- **Nama dirapikan** (`rapikanNamaOrang`, `src/lib/teks/nama.ts`): huruf awal
+  tiap kata kapital, sisanya kecil (juga sesudah tanda hubung). Dipakai form
+  (saat pindah kolom), validasi server, dan tampilan; data lama lewat
+  migrasi `20261207100000_rapikan_nama_kuesioner`
+  (`private.rapikan_nama_orang`, aturan sama).
 - Catatan Asisten di dokumen cetak dikelompokkan menurut makna, bukan nama
   metode: **Perlu perhatian** (merah muda), **Sudah baik** (hijau), **Saran
   langkah** (biru). Tiap butir diberi tanda kecil cara hitungnya. Bentuk

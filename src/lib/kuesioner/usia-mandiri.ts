@@ -9,6 +9,8 @@
  * pertanyaan mengikuti naskah dari Reno apa adanya; key jawaban snake_case.
  */
 import { DESA_BOARDING, DESA_LAINNYA, PILIHAN_DESA, kelompokDesa } from "@/config/wilayah-bekasi-timur";
+import { PESAN_KATA_KASAR, adaKataKasar } from "@/lib/teks/kata-kasar";
+import { rapikanNamaOrang } from "@/lib/teks/nama";
 
 export const SLUG_USIA_MANDIRI = "kuesioner-usia-mandiri-2026-12";
 export const VERSI_KUESIONER = 2;
@@ -271,6 +273,7 @@ export function galatPertanyaan(p: Pertanyaan, j: Jawaban): string | null {
       if (!t) return p.wajib ? `${p.label} wajib diisi.` : null;
       if (p.min && t.length < p.min) return `${p.label} minimal ${p.min} karakter.`;
       if (t.length > p.max) return `${p.label} maksimal ${p.max} karakter.`;
+      if (adaKataKasar(t)) return PESAN_KATA_KASAR;
       return null;
     }
     case "pilihan":
@@ -302,6 +305,7 @@ export function galatPertanyaan(p: Pertanyaan, j: Jawaban): string | null {
         const t = rapikanTeks(j[`${p.key}_lainnya`]);
         if (t.length < 2) return 'Mohon tuliskan isian "Lainnya".';
         if (t.length > 200) return 'Isian "Lainnya" maksimal 200 karakter.';
+        if (adaKataKasar(t)) return PESAN_KATA_KASAR;
       }
       return null;
     }
@@ -314,6 +318,7 @@ export function galatPertanyaan(p: Pertanyaan, j: Jawaban): string | null {
         const nk = rapikanTeks(j.kelompok);
         if (nd.length < 2 || nd.length > 60) return "Mohon tuliskan nama desa (2–60 karakter).";
         if (nk.length < 1 || nk.length > 60) return "Mohon tuliskan nama kelompok.";
+        if (adaKataKasar(nd) || adaKataKasar(nk)) return PESAN_KATA_KASAR;
         return null;
       }
       return kelompokDesa(desa).includes(String(j.kelompok)) ? null : "Mohon pilih asal kelompok.";
@@ -355,7 +360,7 @@ export function validasiJawaban(masuk: unknown): { ok: true; answers: Jawaban } 
           keluar.kelompok = rapikanTeks(j.kelompok);
         } else keluar.kelompok = j.kelompok;
       } else if (p.jenis === "teks") {
-        const t = rapikanTeks(j[p.key]);
+        const t = p.key === "nama" ? rapikanNamaOrang(j[p.key]) : rapikanTeks(j[p.key]);
         keluar[p.key] = t || null;
       } else if (p.jenis === "matriks") {
         const r = j[p.key] as Record<string, number>;

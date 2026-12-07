@@ -23,6 +23,7 @@ import { DESA_BEKASI_TIMUR, TOTAL_KELOMPOK } from "@/config/wilayah-bekasi-timur
 import type { Temuan } from "@/lib/asisten/catatan";
 import { aturanAsosiasi, cakupanRakus } from "@/lib/matematika/logika";
 import { desimal, kekuatan, korelasiSpearman, kuantil, rataRata, ringkas, selangWilson, ujiFisher, type Ringkasan } from "@/lib/matematika/statistik";
+import { adaKataKasar } from "@/lib/teks/kata-kasar";
 import { cariGanda, idGanda } from "./ganda";
 import { daftarTeksBebas, hitungOpsi, namaDesa, namaKelompok, type BarisRespons } from "./rekap";
 import { hitungTema } from "./tema";
@@ -70,6 +71,8 @@ export type AnalisisKuesioner = {
   keahlian: { isi: { teks: string; jumlah: number }[]; responden: number };
   /** Jumlah jawaban terbuka yang menyangkut pengurus (disaring dari teksBebas). */
   masukanPengurus: number;
+  /** Jumlah jawaban terbuka yang memuat kata kasar (tidak dikutip). */
+  isianKasar: number;
   catatan: Temuan[];
 };
 
@@ -191,7 +194,7 @@ export function daftarKeahlian(baris: BarisRespons[]): { teks: string; jumlah: n
     teks(b.answers.keahlian)
       .split(/[,;/&\n]+|\s+dan\s+/i)
       .map((x) => x.trim().replace(/[.!]+$/, ""))
-      .filter((x) => x.length >= 2 && !BUKAN_KEAHLIAN.test(x))
+      .filter((x) => x.length >= 2 && !BUKAN_KEAHLIAN.test(x) && !adaKataKasar(x))
       .map((x) => SAMA_KEAHLIAN[x.toLowerCase()] ?? x),
   );
   return gabungTeks(butir.map((x) => x.charAt(0).toUpperCase() + x.slice(1)));
@@ -319,8 +322,9 @@ export function analisisKuesioner(baris: BarisRespons[], opsi: OpsiAnalisis = {}
 
   const semuaTeks = daftarTeksBebas(baris).filter((s) => s.isi.length);
   const masukanPengurus = semuaTeks.reduce((j, s) => j + s.isi.filter((x) => menyangkutPengurus(x.teks)).length, 0);
+  const isianKasar = semuaTeks.reduce((j, s) => j + s.isi.filter((x) => adaKataKasar(x.teks)).length, 0);
   const teksMentah = semuaTeks
-    .map((s) => ({ ...s, isi: s.isi.filter((x) => !menyangkutPengurus(x.teks)) }))
+    .map((s) => ({ ...s, isi: s.isi.filter((x) => !menyangkutPengurus(x.teks) && !adaKataKasar(x.teks)) }))
     .filter((s) => s.isi.length);
   const keahlian = daftarKeahlian(baris);
   const skorHadir = baris.map((b) => SKOR_HADIR[teks(b.answers.frekuensi_hadir)]).filter((v): v is number => v != null);
@@ -342,6 +346,7 @@ export function analisisKuesioner(baris: BarisRespons[], opsi: OpsiAnalisis = {}
     teksBebas: teksMentah.map((s) => ({ label: s.label, isi: gabungTeks(s.isi.map((x) => samar(x.teks))), total: s.isi.length })),
     keahlian: { isi: keahlian.map((k) => ({ ...k, teks: samar(k.teks) })), responden: baris.filter((b) => teks(b.answers.keahlian)).length },
     masukanPengurus,
+    isianKasar,
     catatan: susunCatatan({
       baris,
       urut,

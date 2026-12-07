@@ -4,6 +4,7 @@ import { TombolCetak } from "@/components/absensi/tombol-cetak";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
 import { LATAR_NADA, nadaSkala, Ubin, type Nada } from "@/components/dokumen/warna";
 import { LogoKuesioner } from "@/components/kuesioner/logo-kuesioner";
+import { adaKataKasar, sensorKataKasar } from "@/lib/teks/kata-kasar";
 import { analisisKuesioner, menyangkutPengurus, penyamarNama, type OpsiAnalisis, type TabelPertanyaan } from "@/lib/kuesioner/analisis";
 import { rekapPerWilayah, type BarisWilayah } from "@/lib/kuesioner/cakupan";
 import { daftarTeksBebas, daftarTerlibat, namaDesa, namaKelompok, type BarisRespons } from "@/lib/kuesioner/rekap";
@@ -76,7 +77,8 @@ function TabelOpsiKecil({ t }: { t: TabelPertanyaan }) {
 /**
  * Laporan kuesioner LENGKAP (rahasia): rekap per desa/kelompok, setiap
  * pertanyaan, daftar yang bersedia terlibat (nama & WhatsApp), dan jawaban
- * terbuka bertanda desa/kelompok (nama di dalam isian disamarkan). Jawaban
+ * terbuka beserta nama responden & desa/kelompok (nama orang lain di dalam
+ * isian disamarkan). Isian berkata kasar disensor dan tanpa nama. Jawaban
  * yang menyangkut pengurus (`menyangkutPengurus()`) hanya dimuat bila
  * `masukanPengurus` (tingkat daerah), tanpa kelompok; di laporan desa/
  * kelompok cukup jumlahnya. Untuk pengurus berwenang; hanya pengembang yang
@@ -135,8 +137,8 @@ export function LaporanKuesionerLengkap({
         <p className="mt-[4mm] flex items-start gap-2 rounded-[2mm] border border-paper-bahaya/40 bg-paper-bahaya-soft px-[4mm] py-[2.5mm] text-[8.5pt] text-paper-bahaya">
           <Lock className="mt-px size-3.5 shrink-0" aria-hidden />
           <span>
-            <b>RAHASIA.</b> Memuat nama dan nomor WhatsApp responden yang bersedia terlibat. Jawaban terbuka hanya ditandai
-            desa/kelompok. Hanya untuk bahan evaluasi pengurus yang berwenang; mohon tidak disebarkan, ditampilkan di layar,
+            <b>RAHASIA.</b> Memuat nama responden, nomor WhatsApp yang bersedia terlibat, dan jawaban terbuka beserta
+            namanya. Hanya untuk bahan evaluasi pengurus yang berwenang; mohon tidak disebarkan, ditampilkan di layar,
             atau dipakai untuk membandingkan perorangan.
           </span>
         </p>
@@ -247,7 +249,7 @@ export function LaporanKuesionerLengkap({
                     <td className={TD}>{t.desa}</td>
                     <td className={TD}>{t.kelompok}</td>
                     <td className={TD}>{t.minat}</td>
-                    <td className={TD}>{keahlianDari(t.id) || "–"}</td>
+                    <td className={TD}>{sensorKataKasar(keahlianDari(t.id)) || "–"}</td>
                     <td className={`${TD} tabular-nums`}>{t.whatsapp || "–"}</td>
                   </tr>
                 ))}
@@ -268,10 +270,13 @@ export function LaporanKuesionerLengkap({
                 <tbody>
                   {s.isi.map((x) => {
                     const b = peta.get(x.id);
+                    // Isian berkata kasar: disensor & tanpa nama, sama seperti masukan tentang pengurus.
+                    const kasar = adaKataKasar(x.teks);
                     return (
                       <tr key={x.id} className="break-inside-avoid">
-                        <td className={`${TD} w-[50mm] text-paper-muted`}>{b ? `${namaDesa(b.answers)} · ${namaKelompok(b.answers)}` : ""}</td>
-                        <td className={TD}>{samar(x.teks)}</td>
+                        <td className={`${TD} w-[38mm] ${kasar ? "text-paper-muted italic" : "font-medium"}`}>{kasar ? "Tanpa nama" : x.nama || "–"}</td>
+                        <td className={`${TD} w-[40mm] text-paper-muted`}>{b ? `${namaDesa(b.answers)} · ${namaKelompok(b.answers)}` : ""}</td>
+                        <td className={TD}>{sensorKataKasar(samar(x.teks))}</td>
                       </tr>
                     );
                   })}
@@ -298,7 +303,7 @@ export function LaporanKuesionerLengkap({
                     return (
                       <tr key={`${x.label}|${x.id}`} className="break-inside-avoid">
                         <td className={`${TD} w-[40mm] text-paper-muted`}>{b ? namaDesa(b.answers) : ""}</td>
-                        <td className={TD}>{samar(x.teks)}</td>
+                        <td className={TD}>{sensorKataKasar(samar(x.teks))}</td>
                       </tr>
                     );
                   })}
@@ -318,8 +323,8 @@ export function LaporanKuesionerLengkap({
               Alhamdulillah Jazakumullahu Khoiro kepada seluruh muda-mudi yang sudah mengisi.
             </p>
             <p className="mt-[1mm] text-[7.5pt] leading-snug text-paper-muted">
-              Persentase dari responden yang menjawab pertanyaan itu; responden mengisi sukarela. Nama dalam jawaban terbuka
-              disamarkan. Warna: hijau baik, biru cukup/netral, oranye perlu perhatian, merah perlu tindakan.
+              Persentase dari responden yang menjawab pertanyaan itu; responden mengisi sukarela. Nama orang lain yang disebut
+              di dalam jawaban terbuka disamarkan; kata kasar disensor. Warna: hijau baik, biru cukup/netral, oranye perlu perhatian, merah perlu tindakan.
             </p>
           </div>
           <p className="text-right text-[7.5pt] whitespace-nowrap text-paper-muted">

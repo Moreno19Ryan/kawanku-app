@@ -224,6 +224,12 @@ select uji.cek('Gabung: ubah tercatat di jejak aktivitas',
             and baris_id = '00000000-0000-0000-0000-00000000e102'));
 delete from public.event_responses where id in ('00000000-0000-0000-0000-00000000e102', '00000000-0000-0000-0000-00000000e103');
 
+-- Perapian nama (migrasi 20261207100000_rapikan_nama_kuesioner).
+select uji.cek('Rapikan nama: kapital tiap kata, sisanya kecil',
+  private.rapikan_nama_orang('  muhammad   RIZKY al-fatih ') = 'Muhammad Rizky Al-Fatih');
+select uji.cek('Rapikan nama: singkatan & apostrof',
+  private.rapikan_nama_orang('M. rizky nur''AINI') = 'M. Rizky Nur''aini');
+
 -- Setelah ditutup, anon langsung ditolak.
 set local role anon;
 select uji.coba('Anon: ditolak setelah event ditutup pengembang',
@@ -242,6 +248,6 @@ select uji.coba('Batas kiriman: anon ditolak saat penuh',
 reset role;
 
 select ok(lulus, nama || coalesce(' — ' || catatan, '')) from uji.hasil order by no;
-select cmp_ok((select count(*)::int from uji.hasil), '>=', 38, 'Jumlah skenario kuesioner event');
+select cmp_ok((select count(*)::int from uji.hasil), '>=', 40, 'Jumlah skenario kuesioner event');
 select * from finish();
 rollback;

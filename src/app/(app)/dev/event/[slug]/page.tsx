@@ -34,6 +34,7 @@ import {
 } from "@/lib/kuesioner/rekap";
 import { LANGKAH, SLUG_USIA_MANDIRI, semuaPertanyaan, type Pertanyaan } from "@/lib/kuesioner/usia-mandiri";
 import { alamatSitus } from "@/lib/situs";
+import { rapikanNamaOrang } from "@/lib/teks/nama";
 import { tanggalJam } from "@/lib/waktu";
 
 export const metadata: Metadata = { title: "Rekap event" };
@@ -445,7 +446,7 @@ function labelJawaban(): Record<string, string> {
 function DaftarGanda({ gugus, semua, slug }: { gugus: GugusGanda[]; semua: BarisRespons[]; slug: string }) {
   const peta = new Map(semua.map((b) => [b.id, b]));
   const label = labelJawaban();
-  const ringkas = (b: BarisRespons): ResponsGanda => ({ id: b.id, nama: String(b.answers.nama ?? "-"), waktu: tanggalJam(b.created_at), answers: b.answers });
+  const ringkas = (b: BarisRespons): ResponsGanda => ({ id: b.id, nama: rapikanNamaOrang(b.answers.nama) || "-", waktu: tanggalJam(b.created_at), answers: b.answers });
   return (
     <div className="flex flex-col gap-4">
       {gugus.map((g) => {
@@ -486,7 +487,7 @@ function DaftarResponden({ baris, ganda, slug }: { baris: BarisRespons[]; ganda:
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5 font-medium">
                   {ganda.has(b.id) ? <TriangleAlert className="size-4 shrink-0 text-danger" aria-label="Kemungkinan ganda" /> : null}
-                  <span className="truncate">{String(b.answers.nama ?? "-")}</span>
+                  <span className="truncate">{rapikanNamaOrang(b.answers.nama) || "-"}</span>
                 </span>
                 <span className="block text-sm text-muted">
                   {namaDesa(b.answers)} · {namaKelompok(b.answers)}
