@@ -50,6 +50,22 @@ function SelWilayah({ r, tebal = false }: { r: BarisWilayah; tebal?: boolean }) 
   );
 }
 
+/**
+ * Susun kartu pertanyaan ke beberapa kolom ala "masonry": urut nomor, setiap
+ * kartu masuk ke kolom yang paling pendek (perkiraan tinggi = baris judul +
+ * baris opsi). Tiap kolom mengalir sendiri antarhalaman saat dicetak, jadi
+ * tidak ada baris kartu yang terdorong utuh dan menyisakan ruang kosong.
+ */
+function susunKolom(daftar: TabelPertanyaan[], jumlah: number): TabelPertanyaan[][] {
+  const kolom = Array.from({ length: jumlah }, () => ({ isi: [] as TabelPertanyaan[], tinggi: 0 }));
+  for (const t of daftar) {
+    const k = kolom.reduce((a, b) => (b.tinggi < a.tinggi ? b : a));
+    k.isi.push(t);
+    k.tinggi += 3 + Math.ceil(`${t.no}. ${t.label}`.length / 48) + t.baris.length;
+  }
+  return kolom.map((k) => k.isi);
+}
+
 function TabelOpsiKecil({ t }: { t: TabelPertanyaan }) {
   return (
     <div className="break-inside-avoid rounded-[2mm] border border-paper-muted/30 px-[3mm] py-[2mm]">
@@ -114,6 +130,7 @@ export function LaporanKuesionerLengkap({
     const r = a.penilaian.map((p) => p.ringkas.rataRata).filter((v): v is number => v != null);
     return r.length ? r.reduce((x, y) => x + y, 0) / r.length : null;
   })();
+  const satuKelompok = a.totalKelompok === 1;
   let nomor = 0;
   const no = () => ++nomor;
   const siap = a.kesiapan?.ringkas.n ? (a.kesiapan.sebaran[3] + a.kesiapan.sebaran[4]) / a.kesiapan.ringkas.n : null;
@@ -151,12 +168,7 @@ export function LaporanKuesionerLengkap({
           <Ubin label="Hadir rutin" nilai={pr(a.hadirRutin)} nada={nadaRutin(a.hadirRutin)} ket="hampir selalu / sering" />
           <Ubin label="Rata-rata penilaian" nilai={rataNilai == null ? "–" : desimal(rataNilai, 2)} nada={nadaSkala(rataNilai)} ket="dari 5" />
           <Ubin label="Merasa siap menikah" nilai={pr(siap)} nada="cukup" ket="nilai 4–5" />
-          <Ubin
-            label="Kemungkinan orang yang sama"
-            nilai={String(a.orangSama.length)}
-            nada={a.orangSama.length ? "waspada" : "baik"}
-            ket={a.orangSama.length ? `${a.orangSama.reduce((j, g) => j + g.ids.length, 0)} isian, lihat bagian 2` : "tidak ada yang terdeteksi"}
-          />
+          <Ubin label="Bersedia terlibat" nilai={String(terlibat.length)} nada={terlibat.length ? "baik" : "netral"} ket="orang, lihat daftar" />
         </div>
 
         <Judul>{no()}. Rekap per desa & kelompok</Judul>
@@ -186,10 +198,11 @@ export function LaporanKuesionerLengkap({
             {wilayah.map((w) => [
               <tr key={w.desa.desa} className="break-inside-avoid bg-paper-muted/10">
                 <td className={`${TD} font-semibold`}>{w.desa.desa}</td>
-                <td className={`${TD} text-paper-muted`}>Semua</td>
+                <td className={`${TD} ${satuKelompok ? "" : "text-paper-muted"}`}>{satuKelompok ? (w.kelompok[0]?.kelompok ?? "-") : "Semua"}</td>
                 <SelWilayah r={w.desa} tebal />
               </tr>,
-              ...(w.kelompok.length > 1 || (w.kelompok[0] && w.kelompok[0].kelompok !== "-")
+              // Laporan satu kelompok: baris desa sudah sama dengan baris kelompoknya.
+              ...(!satuKelompok && (w.kelompok.length > 1 || (w.kelompok[0] && w.kelompok[0].kelompok !== "-"))
                 ? w.kelompok.map((k) => (
                     <tr key={`${w.desa.desa}|${k.kelompok}`} className="break-inside-avoid">
                       <td className={TD} />
@@ -202,61 +215,20 @@ export function LaporanKuesionerLengkap({
           </tbody>
         </table>
 
-        {a.orangSama.length > 0 && (
-          <>
-            <Judul>{no()}. Kemungkinan orang yang sama ({a.orangSama.length})</Judul>
-            <p className="mb-[2mm] text-[8pt] text-paper-muted">
-              Isian dari desa, kelompok, dan jenis kelamin yang sama dengan nama lengkap/pendek/panggilan yang mirip dan jawaban yang
-              mirip. Bukan kepastian: mohon dicek dulu. Bila memang orang yang sama, isiannya bisa digabungkan di halaman rekap event.
-            </p>
-            <table className="w-full border-collapse text-[8.5pt]">
-              <thead>
-                <tr>
-                  <th className={`${TH} w-[30mm]`}>Tingkat</th>
-                  <th className={TH}>Isian (urut waktu)</th>
-                  <th className={TH}>Alasan</th>
-                </tr>
-              </thead>
-              <tbody>
-                {a.orangSama.map((g) => (
-                  <tr key={g.ids.join("|")} className="break-inside-avoid">
-                    <td className={TD}>
-                      <Pil nada={g.tingkat === "sangat mungkin" ? "bahaya" : "waspada"}><span className="whitespace-nowrap">{g.tingkat === "sangat mungkin" ? "Sangat mungkin" : "Mungkin"}</span></Pil>
-                    </td>
-                    <td className={TD}>
-                      {g.ids.map((id) => {
-                        const b = peta.get(id);
-                        return (
-                          <p key={id}>
-                            <span className="font-medium">{String(b?.answers.nama ?? "") || "Tanpa nama"}</span>
-                            <span className="text-paper-muted">
-                              {" "}
-                              · {b ? `${namaDesa(b.answers)} · ${namaKelompok(b.answers)} · ${tanggalJam(b.created_at)}` : ""}
-                            </span>
-                          </p>
-                        );
-                      })}
-                    </td>
-                    <td className={TD}>{g.pasangan[0]?.alasan.join("; ")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        )}
-
         <Judul>{no()}. Catatan Asisten KawanKu</Judul>
         <CatatanAsisten temuan={a.catatan} tampilCara={false} />
 
         <Judul>{no()}. Rekap setiap pertanyaan</Judul>
-        <div className="grid grid-cols-3 items-start gap-[3mm]">
-          {[...a.profil, ...a.pertanyaan]
-            .sort((x, y) => parseFloat(x.no) - parseFloat(y.no) || x.no.localeCompare(y.no))
-            .map((t) => (
-              <TabelOpsiKecil key={t.key} t={t} />
-            ))}
+        <div className="flex items-start gap-[3mm]">
+          {susunKolom([...a.profil, ...a.pertanyaan].sort((x, y) => parseFloat(x.no) - parseFloat(y.no) || x.no.localeCompare(y.no)), 3).map((kolom, i) => (
+            <div key={i} className="flex min-w-0 flex-1 flex-col gap-[3mm]">
+              {kolom.map((t) => (
+                <TabelOpsiKecil key={t.key} t={t} />
+              ))}
+            </div>
+          ))}
         </div>
-        <table className="mt-[3mm] w-full border-collapse text-[8.5pt]">
+        <table className="mt-[3mm] w-full border-collapse text-[8.5pt] break-inside-avoid">
           <thead>
             <tr>
               <th className={TH}>Penilaian (1–5)</th>

@@ -172,19 +172,22 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   **nama responden** + desa/kelompok; isian yang menyangkut pengurus tetap
   dipisah (tingkat daerah saja, tanpa nama) dan isian berkata kasar
   disensor tanpa nama. Nama orang lain di dalam isian tetap disamarkan.
-- Laporan per desa & tata letak cetak (koreksi Reno, 7 Des 2026):
-  - "Ganda" = **kemungkinan orang yang sama** (bukan isian yang sama). Nama
+- Laporan per wilayah & tata letak cetak (koreksi Reno, 7 Des 2026):
+  - "Ganda" = **kemungkinan orang yang sama** (bukan isian yang sama), dan
+    hanya diurus pengembang di `/dev/event/[slug]` (gabungkan sebelum
+    laporan dicetak); laporan ringkas & lengkap tidak memuatnya. Nama
     dicocokkan sebagai nama lengkap, nama pendek (terkandung), atau **nama
     panggilan** (`panggilanDari()`: ≥ 3 huruf, berurutan di kata lain, awal
     3 huruf/akhir 2 huruf sama, mis. "Iky"/"Rizky", "Jar"/"Fajar"; +3 bit).
-    Laporan lengkap memuat bagian "Kemungkinan orang yang sama" (nama, desa ·
-    kelompok, waktu, alasan) bila ada; ringkas tetap tidak.
   - Ekspor satu desa: `perKelompok` (semua kelompok desa itu, termasuk 0)
     menggantikan panel "Asal desa" di slide 1 dan tampil di atas rekap
-    wilayah laporan lengkap.
-  - Cetak laporan lengkap mengikuti isi: rekap pertanyaan memakai grid 3
-    kolom (bukan CSS columns yang menyisakan halaman kosong), tabel boleh
-    terpotong antarbaris, Catatan Asisten hanya menahan per butir.
+    wilayah laporan lengkap. Ekspor satu kelompok: panel wilayah di slide 1
+    dihilangkan (2 kolom) dan rekap wilayah cukup satu baris.
+  - Cetak laporan lengkap mengikuti isi di semua tingkat: rekap pertanyaan
+    disusun ala masonry (`susunKolom()`: kartu urut nomor masuk ke kolom
+    terpendek, tiap kolom mengalir sendiri antarhalaman), tabel boleh
+    terpotong antarbaris, Catatan Asisten hanya menahan per butir. Slide
+    "Suara muda-mudi" memperbesar huruf bila kutipannya sedikit.
 - **Kata kasar** (`src/lib/teks/kata-kasar.ts`): daftar makian Indonesia,
   Jawa, Sunda, gaul & Inggris (termasuk plesetan angka/simbol, huruf
   berulang, huruf dipisah spasi/titik). Form kuesioner menolak isian teks

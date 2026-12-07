@@ -24,7 +24,6 @@ import type { Temuan } from "@/lib/asisten/catatan";
 import { aturanAsosiasi, cakupanRakus } from "@/lib/matematika/logika";
 import { desimal, kekuatan, korelasiSpearman, kuantil, rataRata, ringkas, selangWilson, ujiFisher, type Ringkasan } from "@/lib/matematika/statistik";
 import { adaKataKasar } from "@/lib/teks/kata-kasar";
-import { cariGanda, type GugusGanda } from "./ganda";
 import { daftarTeksBebas, hitungOpsi, namaDesa, namaKelompok, type BarisRespons } from "./rekap";
 import { hitungTema } from "./tema";
 import { LAINNYA, LANGKAH, type Jawaban } from "./usia-mandiri";
@@ -57,8 +56,6 @@ export type AnalisisKuesioner = {
   jumlahDesa: number;
   kelompokTerwakili: number;
   totalKelompok: number;
-  /** Gugus isian yang kemungkinan dari orang yang sama (`cariGanda`). */
-  orangSama: GugusGanda[];
   /** Bagian responden yang hadir hampir selalu/sering (0..1), null bila kosong. */
   hadirRutin: number | null;
   profil: TabelPertanyaan[];
@@ -342,14 +339,13 @@ export function analisisKuesioner(baris: BarisRespons[], opsi: OpsiAnalisis = {}
     jumlahDesa: perDesa.size,
     kelompokTerwakili: kelompok.size,
     totalKelompok: opsi.totalKelompok ?? TOTAL_KELOMPOK,
-    orangSama: cariGanda(baris),
     hadirRutin: skorHadir.length ? skorHadir.filter((s) => s >= 4).length / skorHadir.length : null,
     profil,
     pertanyaan,
     kesiapan,
     penilaian,
     wilayah: [...perDesa.entries()].map(([desa, jumlah]) => ({ desa, jumlah })).sort((a, b) => b.jumlah - a.jumlah),
-    perKelompok: hitungPerKelompok(baris, perDesa),
+    perKelompok: opsi.totalKelompok === 1 ? null : hitungPerKelompok(baris, perDesa),
     teksBebas: teksMentah.map((s) => ({ label: s.label, isi: gabungTeks(s.isi.map((x) => samar(x.teks))), total: s.isi.length })),
     keahlian: { isi: keahlian.map((k) => ({ ...k, teks: samar(k.teks) })), responden: baris.filter((b) => teks(b.answers.keahlian)).length },
     masukanPengurus,

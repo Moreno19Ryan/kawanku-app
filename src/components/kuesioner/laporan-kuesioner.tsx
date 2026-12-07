@@ -156,6 +156,8 @@ export function LaporanKuesioner({
   const periode = a.pertama && a.terakhir ? (tgl(a.pertama) === tgl(a.terakhir) ? tgl(a.pertama) : `${tgl(a.pertama)} – ${tgl(a.terakhir)}`) : "belum ada jawaban";
   const t = (key: string) => a.pertanyaan.find((x) => x.key === key) ?? a.profil.find((x) => x.key === key);
   const terwakili = a.totalKelompok ? a.kelompokTerwakili / a.totalKelompok : 0;
+  // Laporan satu kelompok: panel asal desa/kelompok hanya berisi satu batang, jadi tidak ditampilkan.
+  const satuWilayah = a.totalKelompok === 1 && a.jumlahDesa <= 1;
   const siap = a.kesiapan?.ringkas.n ? (a.kesiapan.sebaran[3] + a.kesiapan.sebaran[4]) / a.kesiapan.ringkas.n : null;
   const suara = a.teksBebas.find((s) => s.label.startsWith("Satu hal"));
   // Isian kosong ("-", "Tidak ada") tidak ikut dikutip di layar.
@@ -225,8 +227,8 @@ export function LaporanKuesioner({
               />
               <Ubin label="Merasa siap menikah" nilai={pr(siap)} nada={siap == null ? "netral" : siap >= 0.5 ? "baik" : "cukup"} ket="nilai 4–5 dari 5" />
             </div>
-            <div className="grid min-h-0 flex-1 grid-cols-3 gap-[4mm]">
-              {a.perKelompok ? (
+            <div className={`grid min-h-0 flex-1 gap-[4mm] ${satuWilayah ? "grid-cols-2" : "grid-cols-3"}`}>
+              {satuWilayah ? null : a.perKelompok ? (
                 <Panel judul="Kelompok yang mengisi" ket={`${a.perKelompok.kelompok.filter((k) => k.jumlah > 0).length} dari ${a.perKelompok.kelompok.length} kelompok`}>
                   <ul className="flex flex-col gap-[2.6mm] text-[10.5pt]">
                     {a.perKelompok.kelompok.map((k) => (
@@ -337,7 +339,12 @@ export function LaporanKuesioner({
             className="flex-1"
           >
             {kutipan.length ? (
-              <ul className="columns-3 gap-[4mm] text-[10.5pt] leading-snug">
+              <ul
+                className={`gap-[4mm] leading-snug ${
+                  // Sedikit kutipan (laporan desa/kelompok): huruf lebih besar supaya slide tetap penuh & mudah dibaca.
+                  kutipan.length <= 4 ? "columns-2 text-[14pt]" : kutipan.length <= 9 ? "columns-3 text-[12.5pt]" : "columns-3 text-[10.5pt]"
+                }`}
+              >
                 {kutipan.slice(0, 18).map((x) => (
                   <li key={x.teks} className="mb-[3mm] break-inside-avoid rounded-[2mm] bg-paper-aksen-soft px-[3.5mm] py-[2.2mm]">
                     &ldquo;{x.teks.length > 160 ? `${x.teks.slice(0, 157).trimEnd()}…` : x.teks}&rdquo;
