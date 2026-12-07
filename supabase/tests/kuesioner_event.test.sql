@@ -211,10 +211,10 @@ select uji.coba('Pengembang: menggabungkan jawaban dengan dirinya sendiri ditola
       '00000000-0000-0000-0000-00000000e101', '{"nama":"X"}') $q$, false);
 select uji.coba('Pengembang: bisa menggabungkan dua jawaban',
   $q$ select public.gabung_respons_event('00000000-0000-0000-0000-00000000e102',
-      '00000000-0000-0000-0000-00000000e101', '{"nama":"Muhammad Maxal","usia":"21–24"}') $q$, true);
+      '00000000-0000-0000-0000-00000000e101', '{"nama":"Muhammad Maxal","usia":"21–24","kegiatan":"Kuliah"}') $q$, true);
 reset role;
 select uji.cek('Gabung: jawaban yang disimpan berisi hasil gabungan',
-  (select answers->>'nama' = 'Muhammad Maxal' from public.event_responses
+  (select answers->>'nama' = 'Muhammad Maxal' and answers->>'kegiatan' = 'Kuliah' from public.event_responses
    where id = '00000000-0000-0000-0000-00000000e102'));
 select uji.cek('Gabung: jawaban ganda terhapus',
   not exists (select 1 from public.event_responses where id = '00000000-0000-0000-0000-00000000e101'));
