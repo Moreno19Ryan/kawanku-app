@@ -92,7 +92,7 @@ export const SKOR_HADIR: Record<string, number> = {
 
 const PROFIL = new Set(["usia", "jenis_kelamin", "kegiatan"]);
 
-type PertanyaanOpsi = { no: string; key: string; label: string; jenis: "pilihan" | "banyak"; petunjuk?: string; opsi: { nilai: string; untuk?: Jenjang }[] };
+type PertanyaanOpsi = { no: string; key: string; label: string; jenis: "pilihan" | "banyak"; petunjuk?: string; opsi: { nilai: string; untuk?: Jenjang; syarat?: unknown }[] };
 type PertanyaanMatriks = { key: string; baris: { nilai: string; label: string }[] };
 
 const semua = () => LANGKAH.flatMap((l) => l.pertanyaan);
@@ -114,12 +114,43 @@ const frasa = (s: string) => s.replace(/^([^:]+): /, (_, a: string) => `${a.toLo
 
 const urutan = (opsi: string[], label: string) => (opsi.includes(label) ? opsi.indexOf(label) : opsi.length);
 
+/** Isian teks bebas yang direkap seperti pilihan (ejaan berbeda digabung). */
+const TEKS_TABEL = new Set(["gelar", "jurusan"]);
+
+/** Kunci penggabung: huruf kecil, tanpa spasi & titik ("s.kom" = "S. Kom."). */
+const kunciTeks = (t: string) => t.toLowerCase().replace(/[\s.,]/g, "");
+
+function tabelTeks(baris: BarisRespons[], p: { no: string; key: string; label: string }): TabelPertanyaan {
+  const kelompok = new Map<string, Map<string, number>>();
+  for (const b of baris) {
+    const t = teks(b.answers[p.key]);
+    if (!t) continue;
+    const k = kunciTeks(t);
+    const m = kelompok.get(k) ?? new Map<string, number>();
+    m.set(t, (m.get(t) ?? 0) + 1);
+    kelompok.set(k, m);
+  }
+  const n = [...kelompok.values()].reduce((x, m) => x + [...m.values()].reduce((a, c) => a + c, 0), 0);
+  const isi = [...kelompok.values()]
+    .map((m) => {
+      // Bentuk yang paling sering dipakai menjadi label.
+      const [label] = [...m].sort((a, b) => b[1] - a[1])[0];
+      const jumlah = [...m.values()].reduce((a, c) => a + c, 0);
+      const ci = selangWilson(jumlah, n);
+      return { label, jumlah, persen: n ? Math.round((jumlah / n) * 1000) / 10 : 0, bawah: ci?.bawah ?? null, atas: ci?.atas ?? null };
+    })
+    .sort((a, b) => b.jumlah - a.jumlah || a.label.localeCompare(b.label));
+  return { no: p.no, key: p.key, label: p.label, jenis: "pilihan", petunjuk: "Diisi sendiri; ejaan yang sama digabung", n, baris: isi };
+}
+
 function tabel(baris: BarisRespons[], p: PertanyaanOpsi): TabelPertanyaan {
   const menjawab = baris.filter((b) => daftar(b.answers[p.key]).length > 0);
   const n = menjawab.length;
   // Opsi khusus satu jenjang hanya ditampilkan bila ada responden jenjang itu.
   const jenjang = new Set(menjawab.map((b) => jenjangDari(b.answers)));
   const opsi = p.opsi.filter((o) => !o.untuk || jenjang.has(o.untuk)).map((o) => o.nilai);
+  // Opsi bersyarat (mis. khusus laki-laki/perempuan) hanya ditampilkan bila ada yang memilih.
+  const bersyarat = new Set(p.opsi.filter((o) => o.syarat).map((o) => o.nilai));
   return {
     no: p.no,
     key: p.key,
@@ -128,7 +159,7 @@ function tabel(baris: BarisRespons[], p: PertanyaanOpsi): TabelPertanyaan {
     petunjuk: p.petunjuk,
     n,
     baris: hitungOpsi(menjawab, p.key, opsi)
-      .filter((h) => opsi.includes(h.label) || h.jumlah > 0)
+      .filter((h) => (opsi.includes(h.label) && !bersyarat.has(h.label)) || h.jumlah > 0)
       // Pilihan tunggal sering berurutan (usia, frekuensi): ikuti urutan
       // opsi. Pilihan ganda tetap urut terbanyak.
       .sort((x, y) => (p.jenis === "pilihan" ? urutan(opsi, x.label) - urutan(opsi, y.label) : 0))
@@ -306,7 +337,15 @@ export function analisisKuesioner(baris: BarisRespons[], opsi: OpsiAnalisis = {}
   const urut = [...baris].sort((a, b) => a.created_at.localeCompare(b.created_at));
   const semuaOpsi = pertanyaanOpsi();
   const profil = semuaOpsi.filter((p) => PROFIL.has(p.key)).map((p) => tabel(baris, p));
-  const pertanyaan = semuaOpsi.filter((p) => !PROFIL.has(p.key)).map((p) => tabel(baris, p));
+  // Pertanyaan opsi + isian teks yang direkap (gelar, jurusan), berurutan seperti di form.
+  const pertanyaan = semua()
+    .flatMap((p) =>
+      p.jenis === "teks" && TEKS_TABEL.has(p.key)
+        ? [tabelTeks(baris, p)]
+        : (p.jenis === "pilihan" || p.jenis === "banyak") && !PROFIL.has(p.key)
+          ? [tabel(baris, p)]
+          : [],
+    );
 
   const perDesa = new Map<string, number>();
   const kelompok = new Set<string>();
@@ -806,6 +845,25 @@ function susunCatatan(b: Bahan): Temuan[] {
         judul: `${persen(lama.length / hp.length)} pelajar main HP/gim lebih dari 3 jam sehari`,
         isi: `${lama.length} dari ${hp.length} pelajar. Bimbingan mengatur waktu & HP bersama orang tua bisa dibahas di musyawarah.`,
         cara: "statistika",
+      });
+    }
+  }
+
+  // Aturan (versi 4): tebengan. Yang butuh barengan dibandingkan dengan yang
+  // siap memberi tebengan, supaya pengurus bisa memasangkan.
+  const kendaraan = b.baris.filter((r) => teks(r.answers.kendaraan));
+  if (kendaraan.length >= 3) {
+    const butuh = kendaraan.filter((r) => teks(r.answers.kendaraan) === "Tidak ada kendaraan, butuh barengan").length;
+    const siap = kendaraan.filter((r) => teks(r.answers.kendaraan) === "Punya kendaraan & siap memberi tebengan teman").length;
+    if (butuh > 0) {
+      hasil.push({
+        nada: siap >= butuh ? "saran" : "perhatian",
+        judul: `${butuh} responden butuh barengan untuk berangkat mengaji`,
+        isi:
+          siap > 0
+            ? `${siap} responden siap memberi tebengan. Keduanya bisa dipasangkan per kelompok (lihat laporan lengkap).`
+            : "Belum ada yang menyatakan siap memberi tebengan; perlu dicarikan barengan oleh pengurus.",
+        cara: "aturan",
       });
     }
   }

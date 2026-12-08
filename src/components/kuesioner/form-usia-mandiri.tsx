@@ -100,7 +100,8 @@ export function FormUsiaMandiri({ slug }: { slug: string }) {
 
   function ubah(key: string, nilai: unknown) {
     // Kegiatan menentukan jenjang: pilihan yang tidak berlaku lagi dibuang.
-    setJawaban((j) => (key === "kegiatan" ? rapikanPilihan({ ...j, [key]: nilai }) : { ...j, [key]: nilai }));
+    // Opsi bergantung pada kegiatan (jenjang) & jenis kelamin: rapikan pilihan yang tidak berlaku lagi.
+    setJawaban((j) => (key === "kegiatan" || key === "jenis_kelamin" ? rapikanPilihan({ ...j, [key]: nilai }) : { ...j, [key]: nilai }));
   }
 
   function pindah(ke: number) {
@@ -377,8 +378,19 @@ function KartuPertanyaan({ p, jawaban, ubah, setJawaban }: PropsPertanyaan) {
               onChange={(e) => ubah(p.key, e.target.value)}
               // Nama dirapikan saat pindah dari kolom: "muhammad RIZKY" → "Muhammad Rizky".
               onBlur={p.key === "nama" ? () => ubah(p.key, rapikanNamaOrang(nilai)) : undefined}
+              list={p.saran ? `saran-${p.key}` : undefined}
             />
           )}
+          {p.saran ? (
+            <>
+              <datalist id={`saran-${p.key}`}>
+                {p.saran.map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+              <span className="mt-1 text-xs text-muted">Pilih dari daftar, atau ketik sendiri bila tidak ada.</span>
+            </>
+          ) : null}
         </label>
       </div>
     );

@@ -224,6 +224,16 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
     pelajar, kelas fleksibel pekerja shift, orang tua menasihati dengan
     lembut, ikut menanggung ekonomi keluarga, ta'aruf jujur & terjaga
     privasinya, bantuan biaya nikah); struktur & nomor pertanyaan tetap.
+  - Versi 4 (Reno, 8 Des 2026): **status muballigh/ot** (opsi menurut jenis
+    kelamin lewat `Opsi.syarat`; "Setempat" memunculkan "Sudah pernah
+    tugas?"), **status sarjana** khusus usia mandiri (Sudah → gelar diisi
+    sendiri; Sedang kuliah → jurusan dengan saran dari `DAFTAR_JURUSAN`,
+    `src/lib/kuesioner/jurusan.ts`, boleh mengetik di luar daftar), dan
+    **kendaraan/tebengan**. Gelar & jurusan direkap seperti pilihan
+    (`tabelTeks()`, ejaan sama digabung). Slide "Profil muballigh &
+    pendidikan" hanya muncul bila ada jawabannya; laporan lengkap memuat
+    tabel **Tebengan per kelompok** (nama yang butuh barengan & yang siap
+    memberi tebengan) dan Asisten menyarankan memasangkan keduanya.
   - Laporan menyesuaikan isian: slide ringkas disusun dinamis (slide
     pelajar/usia mandiri hanya muncul bila ada respondennya; nomor & total
     slide dihitung), pertanyaan/baris penilaian tanpa jawaban tidak
