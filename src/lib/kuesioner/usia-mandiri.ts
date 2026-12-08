@@ -2,6 +2,8 @@
  * Kuesioner Generus: usia pelajar (SMP–SMA) hingga usia mandiri (tindak
  * lanjut FGD Penerobosan Muda-Mudi Pusat). Versi 2 (6 Des 2026) khusus usia
  * mandiri; versi 3 (8 Des 2026) menyesuaikan jenjang lewat `jenjangDari()`.
+ * Versi 4 (Reno, 8 Des 2026): status muballigh/ot, status sarjana (gelar /
+ * jurusan), dan kendaraan/tebengan.
  * Satu sumber untuk:
  *   - form multi-langkah di /kuesioner/generus (klien; alamat lama
  *     /kuesioner/usia-mandiri dialihkan ke sini),
@@ -14,24 +16,41 @@
 import { DESA_BOARDING, DESA_LAINNYA, PILIHAN_DESA, kelompokDesa } from "@/config/wilayah-bekasi-timur";
 import { PESAN_KATA_KASAR, adaKataKasar } from "@/lib/teks/kata-kasar";
 import { rapikanNamaOrang } from "@/lib/teks/nama";
+import { DAFTAR_GELAR, gelarBaku } from "./gelar";
+import { DAFTAR_JURUSAN, jurusanBaku, type SaranIsian } from "./jurusan";
 
 export const SLUG_USIA_MANDIRI = "kuesioner-usia-mandiri-2026-12";
-export const VERSI_KUESIONER = 3;
+export const VERSI_KUESIONER = 4;
 /** Kiriman yang selesai lebih cepat dari ini dianggap tidak wajar (bot). */
 export const MINIMAL_DETIK_PENGISIAN = 40;
 
 export type Jenjang = "pelajar" | "mandiri";
-/** `untuk`: opsi hanya ditampilkan untuk satu jenjang (kosong = semua). */
-export type Opsi = { nilai: string; label: string; untuk?: Jenjang };
+/**
+ * `untuk`: opsi hanya ditampilkan untuk satu jenjang (kosong = semua).
+ * `syarat`: opsi hanya ditampilkan bila syarat terpenuhi (mis. jenis kelamin).
+ */
+export type Opsi = { nilai: string; label: string; untuk?: Jenjang; syarat?: Syarat };
 const opsi = (...label: string[]): Opsi[] => label.map((l) => ({ nilai: l, label: l }));
 const hanya = (untuk: Jenjang, ...label: string[]): Opsi[] => label.map((l) => ({ nilai: l, label: l, untuk }));
+const jika = (syarat: Syarat, ...label: string[]): Opsi[] => label.map((l) => ({ nilai: l, label: l, syarat }));
 
 /** Syarat tampil pertanyaan/bagian (dihitung dari jawaban sebelumnya). */
 export type Syarat = (j: Jawaban) => boolean;
 
 type Dasar = { key: string; no: string; label: string; tampil?: Syarat };
 export type Pertanyaan =
-  | (Dasar & { jenis: "teks"; wajib: boolean; min?: number; max: number; panjang?: boolean; placeholder?: string })
+  | (Dasar & {
+      jenis: "teks";
+      wajib: boolean;
+      min?: number;
+      max: number;
+      panjang?: boolean;
+      placeholder?: string;
+      /** Saran isian yang bisa dicari (boleh mengetik di luar daftar); `label` ikut dicari. */
+      saran?: readonly SaranIsian[];
+      /** Penyama ejaan saat disimpan (mis. "s.kom" → "S.Kom."), supaya rekap tidak pecah. */
+      baku?: (t: string) => string;
+    })
   | (Dasar & { jenis: "pilihan"; opsi: Opsi[] })
   | (Dasar & {
       jenis: "banyak";
@@ -72,6 +91,13 @@ export function jenjangDari(j: Jawaban): Jenjang {
 }
 const pelajar: Syarat = (j) => jenjangDari(j) === "pelajar";
 const mandiri: Syarat = (j) => jenjangDari(j) === "mandiri";
+const lakiLaki: Syarat = (j) => j.jenis_kelamin === "Laki-laki";
+const perempuan: Syarat = (j) => j.jenis_kelamin === "Perempuan";
+
+/** Status muballigh/ot "setempat" (memunculkan pertanyaan "Sudah pernah tugas?"). */
+export const MUBALLIGH_SETEMPAT = ["Muballigh Setempat", "Muballighot Setempat"];
+export const SARJANA_SUDAH = "Sudah";
+export const SARJANA_KULIAH = "Sedang kuliah";
 
 export const PEMBUKA = {
   judul: "Kuesioner Generus",
@@ -104,6 +130,59 @@ export const LANGKAH: Langkah[] = [
         label: "Kegiatan utama saat ini",
         opsi: opsi(...KEGIATAN_PELAJAR, "Kuliah", "Kuliah sambil kerja", "Kerja shift", "Kerja non-shift", "Belum bekerja"),
       },
+      {
+        jenis: "pilihan",
+        key: "status_muballigh",
+        no: "5",
+        label: "Status muballigh/muballighot",
+        tampil: (j) => lakiLaki(j) || perempuan(j),
+        opsi: [
+          ...jika(lakiLaki, "Muballigh Tugasan", "Muballigh Setempat", "Belum menjadi muballigh"),
+          ...jika(perempuan, "Muballighot Tugasan", "Muballighot Setempat", "Belum menjadi muballighot"),
+        ],
+      },
+      {
+        jenis: "pilihan",
+        key: "pernah_tugas",
+        no: "5a",
+        label: "Sudah pernah tugas?",
+        tampil: (j) => MUBALLIGH_SETEMPAT.includes(String(j.status_muballigh)),
+        opsi: opsi("Sudah", "Belum"),
+      },
+      {
+        jenis: "pilihan",
+        key: "status_sarjana",
+        no: "6",
+        label: "Status sarjana",
+        tampil: mandiri,
+        opsi: opsi(SARJANA_SUDAH, SARJANA_KULIAH, "Belum"),
+      },
+      {
+        jenis: "teks",
+        key: "gelar",
+        no: "6a",
+        label: "Apa gelar terakhirmu?",
+        wajib: true,
+        min: 2,
+        max: 40,
+        placeholder: "Ketik untuk mencari, mis. S.Kom. atau Sarjana Komputer",
+        saran: DAFTAR_GELAR.map((x) => ({ nilai: x.gelar, label: x.nama })),
+        baku: gelarBaku,
+        tampil: (j) => mandiri(j) && j.status_sarjana === SARJANA_SUDAH,
+      },
+      {
+        jenis: "teks",
+        key: "jurusan",
+        no: "6a",
+        label: "Apa jurusan kuliahmu?",
+        wajib: true,
+        min: 2,
+        max: 80,
+        placeholder: "Ketik untuk mencari, mis. Teknik Informatika",
+        saran: DAFTAR_JURUSAN,
+        baku: jurusanBaku,
+        tampil: (j) => mandiri(j) && j.status_sarjana === SARJANA_KULIAH,
+      },
     ],
   },
   {
@@ -113,14 +192,14 @@ export const LANGKAH: Langkah[] = [
       {
         jenis: "pilihan",
         key: "frekuensi_hadir",
-        no: "5",
+        no: "7",
         label: "Seberapa sering kamu hadir pengajian kelompok dalam 3 bulan terakhir?",
         opsi: opsi("Hampir selalu", "Sering", "Kadang-kadang", "Jarang", "Hampir tidak pernah"),
       },
       {
         jenis: "banyak",
         key: "kendala_hadir",
-        no: "6",
+        no: "8",
         label: "Apa kendala terbesarmu untuk hadir?",
         petunjuk: "Pilih maksimal 3",
         min: 1,
@@ -144,7 +223,7 @@ export const LANGKAH: Langkah[] = [
       {
         jenis: "banyak",
         key: "waktu_memungkinkan",
-        no: "7",
+        no: "9",
         label: "Kapan waktu yang paling memungkinkan buatmu?",
         petunjuk: "Boleh pilih lebih dari satu",
         min: 1,
@@ -157,21 +236,32 @@ export const LANGKAH: Langkah[] = [
       {
         jenis: "pilihan",
         key: "teman_sebaya",
-        no: "8",
+        no: "10",
         label: "Apakah ada teman sebaya yang biasa berangkat atau hadir bareng denganmu?",
         opsi: opsi("Ada, cukup banyak", "Ada, satu-dua orang", "Tidak ada"),
       },
       {
         jenis: "pilihan",
+        key: "kendaraan",
+        no: "11",
+        label: "Bagaimana kondisi kendaraanmu untuk berangkat mengaji?",
+        opsi: opsi(
+          "Punya kendaraan & siap memberi tebengan teman",
+          "Punya kendaraan sendiri/diantar orang tua",
+          "Tidak ada kendaraan, butuh barengan",
+        ),
+      },
+      {
+        jenis: "pilihan",
         key: "dukungan_orang_tua",
-        no: "9",
+        no: "12",
         label: "Seberapa sering orang tua mengingatkan atau mendukungmu mengaji?",
         opsi: opsi("Selalu", "Sering", "Kadang-kadang", "Jarang", "Tidak pernah"),
       },
       {
         jenis: "banyak",
         key: "format_diminati",
-        no: "10",
+        no: "13",
         label: "Format apa yang paling bikin kamu mau datang?",
         petunjuk: "Pilih tepat 3",
         min: 3,
@@ -186,7 +276,7 @@ export const LANGKAH: Langkah[] = [
       {
         jenis: "matriks",
         key: "penilaian_pengajian",
-        no: "11",
+        no: "14",
         label: "Nilai pengajian kelompokmu saat ini",
         petunjuk: "1 = sangat kurang, 5 = sangat baik",
         baris: [
@@ -209,21 +299,21 @@ export const LANGKAH: Langkah[] = [
       {
         jenis: "pilihan",
         key: "shalat_tepat_waktu",
-        no: "12",
+        no: "15",
         label: "Seberapa sering kamu shalat lima waktu tepat waktu?",
         opsi: opsi("Hampir selalu", "Sering", "Kadang-kadang", "Jarang"),
       },
       {
         jenis: "pilihan",
         key: "waktu_hp",
-        no: "13",
+        no: "16",
         label: "Berapa lama kamu main HP/gim dalam sehari, di luar keperluan sekolah?",
         opsi: opsi("Kurang dari 1 jam", "1–3 jam", "3–5 jam", "Lebih dari 5 jam"),
       },
       {
         jenis: "banyak",
         key: "tantangan_pelajar",
-        no: "14",
+        no: "17",
         label: "Tantangan terbesar yang kamu rasakan saat ini",
         petunjuk: "Pilih 1–3",
         min: 1,
@@ -244,7 +334,7 @@ export const LANGKAH: Langkah[] = [
       {
         jenis: "banyak",
         key: "dukungan_pelajar",
-        no: "15",
+        no: "18",
         label: "Dukungan apa yang paling kamu butuhkan?",
         petunjuk: "Pilih 1–3",
         min: 1,
@@ -263,7 +353,7 @@ export const LANGKAH: Langkah[] = [
       {
         jenis: "banyak",
         key: "kendala_asrama",
-        no: "16",
+        no: "19",
         label: "Apa kendala terbesar di asrama/pondok?",
         petunjuk: "Pilih 1–3",
         min: 1,
@@ -292,18 +382,18 @@ export const LANGKAH: Langkah[] = [
     banner: "Bagian ini sifatnya pribadi. Jawab sejujurnya ya, jawabanmu hanya dibaca tim evaluasi.",
     tampil: mandiri,
     pertanyaan: [
-      { jenis: "skala", key: "kesiapan_diri", no: "17", label: "Seberapa siap kamu merasa untuk menikah?", kiri: "Belum siap", kanan: "Sangat siap" },
+      { jenis: "skala", key: "kesiapan_diri", no: "20", label: "Seberapa siap kamu merasa untuk menikah?", kiri: "Belum siap", kanan: "Sangat siap" },
       {
         jenis: "pilihan",
         key: "target_menikah",
-        no: "18",
+        no: "21",
         label: "Kapan target menikahmu?",
         opsi: opsi("Dalam 1 tahun ke depan", "1–2 tahun lagi", "3–5 tahun lagi", "Lebih dari 5 tahun", "Belum punya target"),
       },
       {
         jenis: "banyak",
         key: "tantangan_menikah",
-        no: "19",
+        no: "22",
         label: "Tantangan terbesar yang kamu rasakan",
         petunjuk: "Pilih 1–3",
         min: 1,
@@ -326,7 +416,7 @@ export const LANGKAH: Langkah[] = [
       {
         jenis: "banyak",
         key: "dukungan_dibutuhkan",
-        no: "20",
+        no: "23",
         label: "Dukungan apa yang paling kamu butuhkan?",
         petunjuk: "Pilih 1–3",
         min: 1,
@@ -346,7 +436,7 @@ export const LANGKAH: Langkah[] = [
       {
         jenis: "pilihan",
         key: "kenyamanan_unik_pnkb",
-        no: "21",
+        no: "24",
         label: "Seberapa nyaman kamu dengan acara UNIK dan pendekatan Tim PNKB saat ini?",
         opsi: opsi("Sangat nyaman", "Nyaman", "Biasa saja", "Kurang nyaman", "Tidak nyaman", "Belum pernah ikut"),
       },
@@ -359,7 +449,7 @@ export const LANGKAH: Langkah[] = [
       {
         jenis: "teks",
         key: "keahlian",
-        no: "22",
+        no: "25",
         label: "Skill / keahlian yang kamu kuasai",
         wajib: false,
         max: 200,
@@ -368,14 +458,14 @@ export const LANGKAH: Langkah[] = [
       {
         jenis: "pilihan",
         key: "kesediaan_terlibat",
-        no: "23",
+        no: "26",
         label: "Mau ikut terlibat membuat kegiatan muda-mudi lebih baik?",
         opsi: opsi("Mau jadi panitia event muda-mudi", "Mau menyumbang ide", "Belum dulu"),
       },
       {
         jenis: "teks",
         key: "satu_perubahan",
-        no: "24",
+        no: "27",
         label: "Satu hal yang paling ingin kamu ubah dari kegiatan muda-mudi?",
         wajib: false,
         max: 500,
@@ -399,7 +489,7 @@ export function pertanyaanTampil(l: Langkah, j: Jawaban): Pertanyaan[] {
 /** Opsi yang tampil untuk jenjang responden. */
 export function opsiTampil(o: Opsi[], j: Jawaban): Opsi[] {
   const jj = jenjangDari(j);
-  return o.filter((x) => !x.untuk || x.untuk === jj);
+  return o.filter((x) => (!x.untuk || x.untuk === jj) && (!x.syarat || x.syarat(j)));
 }
 
 /**
@@ -542,7 +632,7 @@ export function validasiJawaban(masuk: unknown): { ok: true; answers: Jawaban } 
         } else keluar.kelompok = j.kelompok;
       } else if (p.jenis === "teks") {
         const t = p.key === "nama" ? rapikanNamaOrang(j[p.key]) : rapikanTeks(j[p.key]);
-        keluar[p.key] = t || null;
+        keluar[p.key] = (t && p.baku ? p.baku(t) : t) || null;
       } else if (p.jenis === "matriks") {
         const r = j[p.key] as Record<string, number>;
         keluar[p.key] = Object.fromEntries(p.baris.map((b) => [b.nilai, r[b.nilai]]));

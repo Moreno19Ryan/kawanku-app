@@ -118,6 +118,21 @@ export function LaporanKuesionerLengkap({
   const periode = a.pertama && a.terakhir ? (tgl(a.pertama) === tgl(a.terakhir) ? tgl(a.pertama) : `${tgl(a.pertama)} – ${tgl(a.terakhir)}`) : "belum ada jawaban";
   const wilayah = rekapPerWilayah(baris);
   const terlibat = daftarTerlibat(baris);
+  // Tebengan per kelompok (versi 4): yang butuh barengan & yang siap memberi tebengan.
+  const tebengan = new Map<string, { desa: string; kelompok: string; butuh: string[]; siap: string[] }>();
+  for (const b of baris) {
+    const k = String(b.answers.kendaraan ?? "");
+    const butuh = k === "Tidak ada kendaraan, butuh barengan";
+    if (!butuh && k !== "Punya kendaraan & siap memberi tebengan teman") continue;
+    const desa = namaDesa(b.answers);
+    const kelompok = namaKelompok(b.answers);
+    const r = tebengan.get(`${desa}|${kelompok}`) ?? { desa, kelompok, butuh: [], siap: [] };
+    (butuh ? r.butuh : r.siap).push(String(b.answers.nama ?? "").trim() || "Tanpa nama");
+    tebengan.set(`${desa}|${kelompok}`, r);
+  }
+  const daftarTebengan = [...tebengan.values()].sort(
+    (x, y) => x.desa.localeCompare(y.desa) || x.kelompok.localeCompare(y.kelompok, "id", { numeric: true }),
+  );
   const semuaTeks = daftarTeksBebas(baris);
   const teksBebas = semuaTeks
     .map((s) => ({ ...s, isi: s.isi.filter((x) => !menyangkutPengurus(x.teks)) }))
@@ -296,6 +311,30 @@ export function LaporanKuesionerLengkap({
           </table>
         ) : (
           <p className="text-paper-muted">Belum ada.</p>
+        )}
+
+        {daftarTebengan.length > 0 && (
+          <>
+            <Judul>{no()}. Tebengan per kelompok</Judul>
+            <table className="w-full border-collapse text-[8.5pt]">
+              <thead>
+                <tr>
+                  <th className={TH}>Desa · Kelompok</th>
+                  <th className={TH}>Butuh barengan</th>
+                  <th className={TH}>Siap memberi tebengan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {daftarTebengan.map((r) => (
+                  <tr key={`${r.desa}|${r.kelompok}`} className="break-inside-avoid">
+                    <td className={`${TD} w-[48mm] font-medium`}>{a.perKelompok ? r.kelompok : `${r.desa} · ${r.kelompok}`}</td>
+                    <td className={TD}>{r.butuh.join(", ") || "–"}</td>
+                    <td className={TD}>{r.siap.join(", ") || "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         )}
 
         <Judul>{no()}. Jawaban terbuka</Judul>

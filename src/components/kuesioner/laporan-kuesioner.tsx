@@ -167,7 +167,9 @@ export function LaporanKuesioner({
   // Slide jenjang hanya muncul bila ada respondennya (laporan menyesuaikan isian).
   const adaPelajar = a.perJenjang.pelajar > 0 && adaKey("waktu_hp");
   const adaMandiri = a.perJenjang.mandiri > 0;
-  const URUTAN_SLIDE = ["ringkas", "catatan", "hadir", "format", ...(adaPelajar ? ["pelajar"] : []), ...(adaMandiri ? ["mandiri"] : []), "peran", "suara"];
+  // Profil muballigh & pendidikan (versi 4): hanya pertanyaan yang sudah ada jawabannya.
+  const kunciProfil = ["status_muballigh", "pernah_tugas", "status_sarjana", "jurusan", "gelar"].filter(adaKey);
+  const URUTAN_SLIDE = ["ringkas", "catatan", ...(kunciProfil.length ? ["profil"] : []), "hadir", "format", ...(adaPelajar ? ["pelajar"] : []), ...(adaMandiri ? ["mandiri"] : []), "peran", "suara"];
   const noSlide = (id: string) => URUTAN_SLIDE.indexOf(id) + 1;
   const TOTAL = URUTAN_SLIDE.length;
   const panelNilai = () => (
@@ -292,14 +294,57 @@ export function LaporanKuesioner({
           <CatatanAsisten kolom maks={4} tampilCara={false} temuan={a.catatan} />
         </Slide>
 
+        {/* Profil muballigh & pendidikan (hanya bila ada jawabannya) */}
+        {kunciProfil.length > 0 && (
+          <Slide judul="Profil muballigh & pendidikan" sub={sub} no={noSlide("profil")} total={TOTAL}>
+            {kunciProfil.length === 5 ? (
+              // Lengkap 5 panel: dua baris dengan lebar sendiri-sendiri (label status & jurusan panjang).
+              <div className="flex min-h-0 flex-1 flex-col gap-[4mm]">
+                <div className="grid min-h-0 flex-1 grid-cols-[2fr_1fr_1.3fr] gap-[4mm]">
+                  {kunciProfil.slice(0, 3).map((k) => (
+                    <div key={k} className="flex min-h-0 flex-col">
+                      {panelOpsi(k)}
+                    </div>
+                  ))}
+                </div>
+                <div className="grid min-h-0 flex-1 grid-cols-2 gap-[4mm]">
+                  {kunciProfil.slice(3).map((k) => (
+                    <div key={k} className="flex min-h-0 flex-col">
+                      {panelOpsi(k, 8)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className={`grid min-h-0 flex-1 gap-[4mm] ${kunciProfil.length === 3 ? "grid-cols-3" : "grid-cols-2"} ${kunciProfil.length > 3 ? "grid-rows-2" : ""}`}>
+                {kunciProfil.map((k) => (
+                  <div key={k} className="flex min-h-0 flex-col">
+                    {panelOpsi(k, k === "jurusan" || k === "gelar" ? 8 : undefined)}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Slide>
+        )}
+
         {/* 3. Kehadiran */}
         <Slide judul="Kehadiran pengajian" sub={sub} no={noSlide("hadir")} total={TOTAL}>
-          <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-[4mm]">
-            {panelOpsi("frekuensi_hadir")}
-            {panelOpsi("kendala_hadir")}
-            {adaKey("teman_sebaya") ? panelOpsi("teman_sebaya") : panelOpsi("waktu_memungkinkan")}
-            {adaKey("dukungan_orang_tua") ? panelOpsi("dukungan_orang_tua") : panelOpsi("format_diminati")}
-          </div>
+          {adaKey("kendaraan") ? (
+            <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-2 gap-[4mm]">
+              {panelOpsi("frekuensi_hadir")}
+              <div className="row-span-2 flex min-h-0 flex-col">{panelOpsi("kendala_hadir")}</div>
+              {panelOpsi("teman_sebaya")}
+              {panelOpsi("dukungan_orang_tua")}
+              {panelOpsi("kendaraan")}
+            </div>
+          ) : (
+            <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-[4mm]">
+              {panelOpsi("frekuensi_hadir")}
+              {panelOpsi("kendala_hadir")}
+              {adaKey("teman_sebaya") ? panelOpsi("teman_sebaya") : panelOpsi("waktu_memungkinkan")}
+              {adaKey("dukungan_orang_tua") ? panelOpsi("dukungan_orang_tua") : panelOpsi("format_diminati")}
+            </div>
+          )}
         </Slide>
 
         {/* 4. Waktu, format & penilaian (waktu & format pindah ke sini bila slide 3 memuat pertanyaan baru) */}
