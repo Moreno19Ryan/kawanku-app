@@ -185,7 +185,7 @@ async function Isi({
         ) : (
           <>
             {LANGKAH.map((l) => (
-              <Card key={l.id}>
+              <Card key={l.judul}>
                 <h2 className="text-lg font-semibold">
                   {l.id}. {l.judul}
                 </h2>

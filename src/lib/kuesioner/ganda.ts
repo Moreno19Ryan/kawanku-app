@@ -130,9 +130,28 @@ export function panggilanDari(t: string, u: string): boolean {
 // ---------------------------------------------------------------------
 
 /** Pertanyaan pilihan tunggal yang dibandingkan (usia diperlakukan khusus). */
-const TUNGGAL = ["kegiatan", "frekuensi_hadir", "target_menikah", "kenyamanan_unik_pnkb", "kesediaan_terlibat"] as const;
+const TUNGGAL = [
+  "kegiatan",
+  "frekuensi_hadir",
+  "teman_sebaya",
+  "dukungan_orang_tua",
+  "shalat_tepat_waktu",
+  "waktu_hp",
+  "target_menikah",
+  "kenyamanan_unik_pnkb",
+  "kesediaan_terlibat",
+] as const;
 /** Pertanyaan pilihan ganda: dibandingkan dengan indeks Jaccard. */
-const GANDA = ["kendala_hadir", "waktu_memungkinkan", "format_diminati", "tantangan_menikah", "dukungan_dibutuhkan"] as const;
+const GANDA = [
+  "kendala_hadir",
+  "waktu_memungkinkan",
+  "format_diminati",
+  "tantangan_pelajar",
+  "dukungan_pelajar",
+  "kendala_asrama",
+  "tantangan_menikah",
+  "dukungan_dibutuhkan",
+] as const;
 
 const himpunan = (v: unknown) => new Set((Array.isArray(v) ? v : v == null ? [] : [v]).map(teks).filter(Boolean));
 
@@ -336,6 +355,8 @@ function bobotFitur(x: Fitur, y: Fitur, m: ModelBobot): number {
     const sama = m.gandaSama.get(k);
     const beda = m.gandaBeda.get(k);
     if (!sama || !beda) continue;
+    // Pertanyaan yang tidak dijawab salah satu (jenjang/versi berbeda) bukan bukti beda orang.
+    if (!ha.size || !hb.size) continue;
     // Sama-sama tidak memilih: bukti lemah, diabaikan supaya opsi yang banyak tidak menggelembungkan skor.
     for (const o of ha) w += hb.has(o) ? (sama.get(o) ?? 0) : (beda.get(o) ?? 0);
     for (const o of hb) if (!ha.has(o)) w += beda.get(o) ?? 0;

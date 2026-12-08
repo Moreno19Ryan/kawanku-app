@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Kuesioner Usia Mandiri (event publik, TANPA login, tanpa navigasi
+ * Kuesioner Generus, usia pelajar hingga usia mandiri (event publik, TANPA login, tanpa navigasi
  * internal KawanKu). Dibuka responden lewat QR di slide sharing session.
  * Mobile-first & ringan: satu komponen klien, tanpa pustaka tambahan.
  */

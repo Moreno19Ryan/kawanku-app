@@ -163,7 +163,25 @@ export function LaporanKuesioner({
   // Isian kosong ("-", "Tidak ada") tidak ikut dikutip di layar.
   const kutipan = suara?.isi.filter((x) => x.teks.trim().length >= 4 && !ISIAN_KOSONG.test(x.teks.trim())) ?? [];
   const nomor = (key: string) => semuaPertanyaan().find((p) => p.key === key)?.no ?? "";
-  const TOTAL = 6;
+  const adaKey = (key: string) => (t(key)?.n ?? 0) > 0;
+  // Slide jenjang hanya muncul bila ada respondennya (laporan menyesuaikan isian).
+  const adaPelajar = a.perJenjang.pelajar > 0 && adaKey("waktu_hp");
+  const adaMandiri = a.perJenjang.mandiri > 0;
+  const URUTAN_SLIDE = ["ringkas", "catatan", "hadir", "format", ...(adaPelajar ? ["pelajar"] : []), ...(adaMandiri ? ["mandiri"] : []), "peran", "suara"];
+  const noSlide = (id: string) => URUTAN_SLIDE.indexOf(id) + 1;
+  const TOTAL = URUTAN_SLIDE.length;
+  const panelNilai = () => (
+    <Panel judul={`${nomor("penilaian_pengajian")}. Nilai pengajian kelompok`} ket="Rata-rata dari 5 dan sebaran nilainya">
+      <ul className="flex flex-col gap-[3.5mm]">
+        {a.penilaian
+          .filter((s) => s.ringkas.n > 0)
+          .map((s) => (
+            <BarisSkala key={s.key} s={s} />
+          ))}
+      </ul>
+      <LegendaSkala />
+    </Panel>
+  );
   const sub = `${judul} · ${cakupan} · ${periode} · ${a.n.toLocaleString("id-ID")} responden`;
 
   const panelOpsi = (key: string, maks?: number) => {
@@ -180,7 +198,7 @@ export function LaporanKuesioner({
       <style>{`@page { size: A4 landscape; margin: 0; }`}</style>
       <div className="mx-auto flex w-full max-w-[297mm] flex-wrap items-center justify-between gap-3 print:hidden">
         <p className="text-sm text-paper-muted">
-          Pratinjau 6 slide A4 mendatar. &ldquo;Tampilkan di layar&rdquo; untuk proyektor (pindah slide dengan tombol panah,
+          Pratinjau {TOTAL} slide A4 mendatar. &ldquo;Tampilkan di layar&rdquo; untuk proyektor (pindah slide dengan tombol panah,
           keluar dengan Esc), atau &ldquo;Cetak&rdquo; lalu &ldquo;Simpan sebagai PDF&rdquo;.
         </p>
         <div className="flex gap-2">
@@ -198,7 +216,14 @@ export function LaporanKuesioner({
           <section className="mx-auto flex h-[210mm] w-[297mm] shrink-0 flex-col gap-[5mm] overflow-hidden bg-paper px-[11mm] py-[9mm] text-paper-fg shadow-sm [zoom:var(--skala,1)] print:shadow-none">
             <KopDokumen judul="Laporan Ringkas Hasil Kuesioner" keterangan={`${judul} · ${cakupan} · ${periode}`} logoKustom={<LogoKuesioner tinggi={40} />} logoKanan />
             <div className="grid grid-cols-5 gap-[3mm]">
-              <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={a.perKelompok ? `Desa ${a.perKelompok.desa}` : `dari ${a.jumlahDesa} desa`} />
+              <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={
+                  a.perJenjang.pelajar
+                    ? `${a.perJenjang.pelajar} pelajar · ${a.perJenjang.mandiri} usia mandiri`
+                    : a.perKelompok
+                      ? `Desa ${a.perKelompok.desa}`
+                      : `dari ${a.jumlahDesa} desa`
+                }
+              />
               <Ubin
                 label="Kelompok terwakili"
                 nilai={`${a.kelompokTerwakili}/${a.totalKelompok}`}
@@ -225,7 +250,7 @@ export function LaporanKuesioner({
                 )}
                 ket="dari 5, empat aspek"
               />
-              <Ubin label="Merasa siap menikah" nilai={pr(siap)} nada={siap == null ? "netral" : siap >= 0.5 ? "baik" : "cukup"} ket="nilai 4–5 dari 5" />
+              <Ubin label="Merasa siap menikah" nilai={pr(siap)} nada={siap == null ? "netral" : siap >= 0.5 ? "baik" : "cukup"} ket="usia mandiri, nilai 4–5" />
             </div>
             <div className={`grid min-h-0 flex-1 gap-[4mm] ${satuWilayah ? "grid-cols-2" : "grid-cols-3"}`}>
               {satuWilayah ? null : a.perKelompok ? (
@@ -263,60 +288,80 @@ export function LaporanKuesioner({
         </div>
 
         {/* 2. Catatan Asisten */}
-        <Slide judul="Catatan Asisten KawanKu" sub={sub} no={2} total={TOTAL}>
+        <Slide judul="Catatan Asisten KawanKu" sub={sub} no={noSlide("catatan")} total={TOTAL}>
           <CatatanAsisten kolom maks={4} tampilCara={false} temuan={a.catatan} />
         </Slide>
 
         {/* 3. Kehadiran */}
-        <Slide judul="Kehadiran pengajian" sub={sub} no={3} total={TOTAL}>
+        <Slide judul="Kehadiran pengajian" sub={sub} no={noSlide("hadir")} total={TOTAL}>
           <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-[4mm]">
             {panelOpsi("frekuensi_hadir")}
             {panelOpsi("kendala_hadir")}
-            {panelOpsi("waktu_memungkinkan")}
-            {panelOpsi("format_diminati")}
+            {adaKey("teman_sebaya") ? panelOpsi("teman_sebaya") : panelOpsi("waktu_memungkinkan")}
+            {adaKey("dukungan_orang_tua") ? panelOpsi("dukungan_orang_tua") : panelOpsi("format_diminati")}
           </div>
         </Slide>
 
-        {/* 4. Penilaian & kesiapan */}
-        <Slide judul="Penilaian pengajian & kesiapan menikah" sub={sub} no={4} total={TOTAL}>
-          <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-[4mm]">
-            <Panel judul="10. Nilai pengajian kelompok" ket="Rata-rata dari 5 dan sebaran nilainya">
-              <ul className="flex flex-col gap-[3.5mm]">
-                {a.penilaian.map((s) => (
-                  <BarisSkala key={s.key} s={s} />
-                ))}
-              </ul>
-              <LegendaSkala />
-            </Panel>
-            <Panel judul="11. Kesiapan menikah" ket="1 = belum siap, 5 = sangat siap">
-              {a.kesiapan && (
-                <ul className="mb-[3mm]">
-                  <BarisSkala s={{ ...a.kesiapan, label: "Kesiapan diri" }} />
-                </ul>
-              )}
-              {t("target_menikah") && (
-                <>
-                  <p className="mb-[2mm] text-[10.5pt] font-semibold">Target menikah</p>
-                  <GrafikOpsi t={t("target_menikah")!} />
-                </>
-              )}
-            </Panel>
-            {panelOpsi("tantangan_menikah")}
-            {panelOpsi("kenyamanan_unik_pnkb")}
-          </div>
+        {/* 4. Waktu, format & penilaian (waktu & format pindah ke sini bila slide 3 memuat pertanyaan baru) */}
+        <Slide judul="Waktu, format & penilaian pengajian" sub={sub} no={noSlide("format")} total={TOTAL}>
+          {adaKey("teman_sebaya") ? (
+            <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-[4mm]">
+              {panelOpsi("waktu_memungkinkan")}
+              <div className="col-start-2 row-span-2 row-start-1 flex min-h-0 flex-col">{panelNilai()}</div>
+              {panelOpsi("format_diminati")}
+            </div>
+          ) : (
+            <div className="grid min-h-0 flex-1 grid-cols-1 gap-[4mm]">{panelNilai()}</div>
+          )}
         </Slide>
 
-        {/* 5. Dukungan & peran */}
-        <Slide judul="Dukungan & peran muda-mudi" sub={sub} no={5} total={TOTAL}>
-          <div className="grid min-h-0 flex-1 grid-cols-3 gap-[4mm]">
-            {panelOpsi("dukungan_dibutuhkan")}
+        {/* Keseharian usia pelajar (hanya bila ada responden pelajar) */}
+        {adaPelajar && (
+          <Slide judul="Keseharian usia pelajar" sub={`${sub} · ${a.perJenjang.pelajar} pelajar`} no={noSlide("pelajar")} total={TOTAL}>
+            <div className={`grid min-h-0 flex-1 grid-rows-2 gap-[4mm] ${adaKey("kendala_asrama") ? "grid-cols-3" : "grid-cols-2"}`}>
+              {panelOpsi("shalat_tepat_waktu")}
+              {panelOpsi("waktu_hp")}
+              {adaKey("kendala_asrama") && <div className="row-span-2 flex min-h-0 flex-col">{panelOpsi("kendala_asrama")}</div>}
+              {panelOpsi("tantangan_pelajar")}
+              {panelOpsi("dukungan_pelajar")}
+            </div>
+          </Slide>
+        )}
+
+        {/* Kesiapan menikah usia mandiri (hanya bila ada responden usia mandiri) */}
+        {adaMandiri && (
+          <Slide judul="Kesiapan menikah usia mandiri" sub={`${sub} · ${a.perJenjang.mandiri} usia mandiri`} no={noSlide("mandiri")} total={TOTAL}>
+            <div className="grid min-h-0 flex-1 grid-cols-2 grid-rows-2 gap-[4mm]">
+              <Panel judul={`${nomor("kesiapan_diri")}. Kesiapan menikah`} ket="1 = belum siap, 5 = sangat siap">
+                {a.kesiapan && (
+                  <ul className="mb-[3mm]">
+                    <BarisSkala s={{ ...a.kesiapan, label: "Kesiapan diri" }} />
+                  </ul>
+                )}
+                {t("target_menikah") && (
+                  <>
+                    <p className="mb-[2mm] text-[10.5pt] font-semibold">Target menikah</p>
+                    <GrafikOpsi t={t("target_menikah")!} />
+                  </>
+                )}
+              </Panel>
+              {panelOpsi("tantangan_menikah")}
+              {panelOpsi("dukungan_dibutuhkan")}
+              {panelOpsi("kenyamanan_unik_pnkb")}
+            </div>
+          </Slide>
+        )}
+
+        {/* Peran muda-mudi */}
+        <Slide judul="Peran muda-mudi" sub={sub} no={noSlide("peran")} total={TOTAL}>
+          <div className="grid min-h-0 flex-1 grid-cols-[3fr_2fr] gap-[4mm]">
             <Panel
               judul={`${nomor("keahlian")}. Skill / keahlian yang dikuasai`}
               ket={`${a.keahlian.responden} responden mengisi; yang sama digabung`}
             >
               {a.keahlian.isi.length ? (
-                <ul className="flex flex-wrap gap-[2mm] text-[10.5pt]">
-                  {a.keahlian.isi.slice(0, 24).map((k) => (
+                <ul className="flex flex-wrap gap-[2mm] text-[11pt]">
+                  {a.keahlian.isi.slice(0, 40).map((k) => (
                     <li key={k.teks} className="rounded-full bg-paper-baik-soft px-[3mm] py-[1mm]">
                       {k.teks}
                       {k.jumlah > 1 && <span className="ml-1 text-[8.5pt] font-semibold text-paper-baik">{k.jumlah}×</span>}
@@ -332,7 +377,7 @@ export function LaporanKuesioner({
         </Slide>
 
         {/* 6. Suara muda-mudi & penutup */}
-        <Slide judul="Suara muda-mudi" sub={sub} no={6} total={TOTAL}>
+        <Slide judul="Suara muda-mudi" sub={sub} no={noSlide("suara")} total={TOTAL}>
           <Panel
             judul={`${nomor("satu_perubahan")}. Satu hal yang paling ingin diubah`}
             ket={`${suara?.total ?? 0} jawaban terbuka, dikutip tanpa nama (nama yang tertulis disamarkan); yang sama digabung`}

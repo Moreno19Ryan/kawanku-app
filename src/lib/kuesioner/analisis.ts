@@ -26,7 +26,7 @@ import { desimal, kekuatan, korelasiSpearman, kuantil, rataRata, ringkas, selang
 import { adaKataKasar } from "@/lib/teks/kata-kasar";
 import { daftarTeksBebas, hitungOpsi, namaDesa, namaKelompok, type BarisRespons } from "./rekap";
 import { hitungTema } from "./tema";
-import { LAINNYA, LANGKAH, type Jawaban } from "./usia-mandiri";
+import { LAINNYA, LANGKAH, TIDAK_ADA_KENDALA, jenjangDari, type Jawaban, type Jenjang } from "./usia-mandiri";
 
 /** Di bawah jumlah ini, pola "jika … maka …" dan perbandingan tidak ditampilkan. */
 export const MINIMAL_ANALISIS = 10;
@@ -68,6 +68,8 @@ export type AnalisisKuesioner = {
    * desa itu, termasuk yang belum mengisi = 0). Null bila lebih dari satu desa.
    */
   perKelompok: { desa: string; kelompok: { kelompok: string; jumlah: number }[] } | null;
+  /** Jumlah responden per jenjang (`jenjangDari`). */
+  perJenjang: Record<Jenjang, number>;
   /** Jawaban terbuka tanpa nama; teks yang sama digabung; masukan tentang pengurus tidak ikut. */
   teksBebas: { label: string; isi: { teks: string; jumlah: number }[]; total: number }[];
   /** Keahlian per butir (sudah digabung) & jumlah responden yang mengisi. */
@@ -90,7 +92,7 @@ export const SKOR_HADIR: Record<string, number> = {
 
 const PROFIL = new Set(["usia", "jenis_kelamin", "kegiatan"]);
 
-type PertanyaanOpsi = { no: string; key: string; label: string; jenis: "pilihan" | "banyak"; petunjuk?: string; opsi: { nilai: string }[] };
+type PertanyaanOpsi = { no: string; key: string; label: string; jenis: "pilihan" | "banyak"; petunjuk?: string; opsi: { nilai: string; untuk?: Jenjang }[] };
 type PertanyaanMatriks = { key: string; baris: { nilai: string; label: string }[] };
 
 const semua = () => LANGKAH.flatMap((l) => l.pertanyaan);
@@ -115,7 +117,9 @@ const urutan = (opsi: string[], label: string) => (opsi.includes(label) ? opsi.i
 function tabel(baris: BarisRespons[], p: PertanyaanOpsi): TabelPertanyaan {
   const menjawab = baris.filter((b) => daftar(b.answers[p.key]).length > 0);
   const n = menjawab.length;
-  const opsi = p.opsi.map((o) => o.nilai);
+  // Opsi khusus satu jenjang hanya ditampilkan bila ada responden jenjang itu.
+  const jenjang = new Set(menjawab.map((b) => jenjangDari(b.answers)));
+  const opsi = p.opsi.filter((o) => !o.untuk || jenjang.has(o.untuk)).map((o) => o.nilai);
   return {
     no: p.no,
     key: p.key,
@@ -345,6 +349,10 @@ export function analisisKuesioner(baris: BarisRespons[], opsi: OpsiAnalisis = {}
     kesiapan,
     penilaian,
     wilayah: [...perDesa.entries()].map(([desa, jumlah]) => ({ desa, jumlah })).sort((a, b) => b.jumlah - a.jumlah),
+    perJenjang: {
+      pelajar: baris.filter((b) => jenjangDari(b.answers) === "pelajar").length,
+      mandiri: baris.filter((b) => jenjangDari(b.answers) === "mandiri").length,
+    },
     perKelompok: opsi.totalKelompok === 1 ? null : hitungPerKelompok(baris, perDesa),
     teksBebas: teksMentah.map((s) => ({ label: s.label, isi: gabungTeks(s.isi.map((x) => samar(x.teks))), total: s.isi.length })),
     keahlian: { isi: keahlian.map((k) => ({ ...k, teks: samar(k.teks) })), responden: baris.filter((b) => teks(b.answers.keahlian)).length },
@@ -756,6 +764,60 @@ function susunCatatan(b: Bahan): Temuan[] {
       isi:
         `Jam paling ramai pengisian (${jam[ramai]} jawaban).` +
         (melandai ? ` Jawaban harian sudah melandai (${akhir} di hari terakhir, puncak ${puncak}); pengingat ulang bisa membantu.` : ""),
+      cara: "statistika",
+    });
+  }
+
+  // Statistika (temuan FGD): teman sebaya & kehadiran. Dibandingkan bila
+  // kedua kelompok cukup (≥ 5 orang) supaya selisihnya tidak kebetulan.
+  const rutinDari = (rs: BarisRespons[]) => {
+    const ada = rs.filter((r) => skor(r) != null);
+    return ada.length ? ada.filter((r) => skor(r)! >= 4).length / ada.length : null;
+  };
+  const punyaTeman = b.baris.filter((r) => teks(r.answers.teman_sebaya).startsWith("Ada"));
+  const tanpaTeman = b.baris.filter((r) => teks(r.answers.teman_sebaya) === "Tidak ada");
+  if (punyaTeman.length >= 5 && tanpaTeman.length >= 5) {
+    const pa = rutinDari(punyaTeman);
+    const pb = rutinDari(tanpaTeman);
+    if (pa != null && pb != null && pa - pb >= 0.15) {
+      hasil.push({
+        nada: "saran",
+        judul: "Teman sebaya membuat lebih rajin hadir",
+        isi: `Yang punya teman berangkat/hadir bareng ${persen(pa)} hadir rutin, yang tidak punya ${persen(pb)}. ${tanpaTeman.length} responden belum punya teman sebaya di pengajian; ajakan berangkat bareng dan acara keakraban bisa membantu.`,
+        cara: "statistika",
+      });
+    }
+  } else if (tanpaTeman.length >= 3) {
+    hasil.push({
+      nada: "perhatian",
+      judul: `${tanpaTeman.length} responden tanpa teman sebaya di pengajian`,
+      isi: "Mereka belum punya teman yang biasa berangkat atau hadir bareng. Ajakan berangkat bareng dan acara keakraban bisa membantu.",
+      cara: "statistika",
+    });
+  }
+
+  // Statistika (usia pelajar): waktu HP/gim di luar keperluan sekolah.
+  const hp = b.baris.filter((r) => teks(r.answers.waktu_hp));
+  if (hp.length >= 5) {
+    const lama = hp.filter((r) => ["3–5 jam", "Lebih dari 5 jam"].includes(teks(r.answers.waktu_hp)));
+    if (lama.length / hp.length >= 0.3) {
+      hasil.push({
+        nada: "perhatian",
+        judul: `${persen(lama.length / hp.length)} pelajar main HP/gim lebih dari 3 jam sehari`,
+        isi: `${lama.length} dari ${hp.length} pelajar. Bimbingan mengatur waktu & HP bersama orang tua bisa dibahas di musyawarah.`,
+        cara: "statistika",
+      });
+    }
+  }
+
+  // Statistika (Boarding): kendala asrama terbanyak.
+  const asrama = cari("kendala_asrama");
+  const asramaAtas = asrama?.baris.find((r) => r.jumlah && r.label !== LAINNYA && r.label !== TIDAK_ADA_KENDALA);
+  if (asrama?.n && asramaAtas) {
+    hasil.push({
+      nada: "perhatian",
+      judul: `Kendala asrama terbanyak: ${asramaAtas.label.toLowerCase()}`,
+      isi: `Dipilih ${asramaAtas.jumlah} dari ${asrama.n} santri yang menjawab.`,
       cara: "statistika",
     });
   }
