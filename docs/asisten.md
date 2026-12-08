@@ -205,6 +205,31 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   data `Temuan` di `src/lib/asisten/catatan.ts`; komponen `CatatanAsisten`
   (`src/components/asisten/catatan-asisten.tsx`).
 - Angka desimal ditulis gaya Indonesia lewat `desimal()` (koma).
+- **Kuesioner Generus** (Reno, 8 Des 2026): kuesioner usia mandiri diperluas
+  menjadi usia pelajar hingga usia mandiri, alamat `/kuesioner/generus`
+  (alamat lama dialihkan permanen), slug & tabel tetap sehingga jawaban lama
+  dan baru satu event (yang milik satu orang digabung lewat "orang yang
+  sama"). `VERSI_KUESIONER = 3`.
+  - Jenjang dihitung dari kegiatan (`jenjangDari()`: SMP/SMA = pelajar,
+    selain itu usia mandiri). Bagian C bersyarat: **Keseharian** (pelajar;
+    pertanyaan asrama hanya untuk Boarding/Pondok/KCM) atau **Kesiapan
+    menikah** (usia mandiri). Opsi boleh khusus satu jenjang (`Opsi.untuk`);
+    pilihan yang tidak lagi tampil dibuang saat kegiatan diganti
+    (`rapikanPilihan()`), validasi server hanya menyimpan yang tampil.
+  - Pertanyaan baru dari laporan FGD muda-mudi: teman sebaya, dukungan
+    orang tua, cara penyampaian & tempat (penilaian), shalat tepat waktu,
+    waktu HP, tantangan & dukungan pelajar, kendala asrama.
+  - Dari aplikasi kuesioner Gemini buatan Reno (dibaca 8 Des 2026) hanya
+    diambil beberapa opsi di pertanyaan yang sudah ada (minder digabung
+    pelajar, kelas fleksibel pekerja shift, orang tua menasihati dengan
+    lembut, ikut menanggung ekonomi keluarga, ta'aruf jujur & terjaga
+    privasinya, bantuan biaya nikah); struktur & nomor pertanyaan tetap.
+  - Laporan menyesuaikan isian: slide ringkas disusun dinamis (slide
+    pelajar/usia mandiri hanya muncul bila ada respondennya; nomor & total
+    slide dihitung), pertanyaan/baris penilaian tanpa jawaban tidak
+    dicetak, opsi khusus jenjang hanya tampil bila jenjang itu menjawab.
+    Temuan baru: teman sebaya vs hadir rutin, waktu HP > 3 jam, kendala
+    asrama teratas.
 
 ## Teknis
 

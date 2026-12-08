@@ -163,11 +163,18 @@ export function LaporanKuesionerLengkap({
         </p>
 
         <div className="mt-[5mm] grid grid-cols-6 gap-[3mm]">
-          <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={a.perKelompok ? `Desa ${a.perKelompok.desa}` : `${a.jumlahDesa} desa`} />
+          <Ubin label="Responden" nilai={a.n.toLocaleString("id-ID")} nada="cukup" ket={
+              a.perJenjang.pelajar
+                ? `${a.perJenjang.pelajar} pelajar · ${a.perJenjang.mandiri} usia mandiri`
+                : a.perKelompok
+                  ? `Desa ${a.perKelompok.desa}`
+                  : `${a.jumlahDesa} desa`
+            }
+          />
           <Ubin label="Kelompok terwakili" nilai={`${a.kelompokTerwakili}/${a.totalKelompok}`} nada="cukup" />
           <Ubin label="Hadir rutin" nilai={pr(a.hadirRutin)} nada={nadaRutin(a.hadirRutin)} ket="hampir selalu / sering" />
           <Ubin label="Rata-rata penilaian" nilai={rataNilai == null ? "–" : desimal(rataNilai, 2)} nada={nadaSkala(rataNilai)} ket="dari 5" />
-          <Ubin label="Merasa siap menikah" nilai={pr(siap)} nada="cukup" ket="nilai 4–5" />
+          <Ubin label="Merasa siap menikah" nilai={pr(siap)} nada="cukup" ket="usia mandiri, nilai 4–5" />
           <Ubin label="Bersedia terlibat" nilai={String(terlibat.length)} nada={terlibat.length ? "baik" : "netral"} ket="orang, lihat daftar" />
         </div>
 
@@ -220,7 +227,7 @@ export function LaporanKuesionerLengkap({
 
         <Judul>{no()}. Rekap setiap pertanyaan</Judul>
         <div className="flex items-start gap-[3mm]">
-          {susunKolom([...a.profil, ...a.pertanyaan].sort((x, y) => parseFloat(x.no) - parseFloat(y.no) || x.no.localeCompare(y.no)), 3).map((kolom, i) => (
+          {susunKolom([...a.profil, ...a.pertanyaan].filter((x) => x.n > 0).sort((x, y) => parseFloat(x.no) - parseFloat(y.no) || x.no.localeCompare(y.no)), 3).map((kolom, i) => (
             <div key={i} className="flex min-w-0 flex-1 flex-col gap-[3mm]">
               {kolom.map((t) => (
                 <TabelOpsiKecil key={t.key} t={t} />
@@ -242,7 +249,7 @@ export function LaporanKuesionerLengkap({
             </tr>
           </thead>
           <tbody>
-            {[...a.penilaian, ...(a.kesiapan ? [{ ...a.kesiapan, label: "Kesiapan menikah" }] : [])].map((s) => (
+            {[...a.penilaian.filter((s) => s.ringkas.n > 0), ...(a.kesiapan ? [{ ...a.kesiapan, label: "Kesiapan menikah" }] : [])].map((s) => (
               <tr key={s.key} className="break-inside-avoid">
                 <td className={TD}>{s.label}</td>
                 <td className={`${TD} text-right`}>

@@ -22,3 +22,18 @@ export function LogoKuesioner({ tinggi }: { tinggi: number }) {
     />
   );
 }
+
+/**
+ * Logo KMM untuk layar (form publik): versi gelap (tulisan putih) otomatis
+ * dipakai saat tema gelap, supaya tetap terbaca. Laporan cetak tetap memakai
+ * `LogoKuesioner` (versi berwarna).
+ */
+export function LogoKuesionerLayar({ tinggi }: { tinggi: number }) {
+  const lebar = Math.round(tinggi * RASIO);
+  return (
+    <>
+      <Image src="/brand/kmm/logo-kmm-bekasi-timur.png" alt="Logo KMM Bekasi Timur" width={lebar} height={tinggi} priority className="shrink-0 dark:hidden" />
+      <Image src="/brand/kmm/logo-kmm-bekasi-timur-dark.png" alt="Logo KMM Bekasi Timur" width={lebar} height={tinggi} priority className="hidden shrink-0 dark:block" />
+    </>
+  );
+}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BrandMark } from "@/components/layout/brand-mark";
 import { FormUsiaMandiri } from "@/components/kuesioner/form-usia-mandiri";
+import { LogoKuesionerLayar } from "@/components/kuesioner/logo-kuesioner";
 import { getEventPublik } from "@/lib/kuesioner/data";
 import { PEMBUKA, SLUG_USIA_MANDIRI } from "@/lib/kuesioner/usia-mandiri";
 
@@ -13,15 +13,15 @@ export const metadata: Metadata = {
 };
 
 /**
- * Kuesioner Usia Mandiri (event publik, TANPA login, tanpa navigasi
+ * Kuesioner Generus, usia pelajar hingga usia mandiri (event publik, TANPA login, tanpa navigasi
  * internal KawanKu). Dibuka responden lewat QR di slide sharing session.
  * Mobile-first & ringan: satu komponen klien, tanpa pustaka tambahan.
  */
-export default function KuesionerUsiaMandiriPage() {
+export default function KuesionerGenerusPage() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-gutter pt-4 pb-6">
       <header className="flex justify-center">
-        <BrandMark height={24} />
+        <LogoKuesionerLayar tinggi={28} />
       </header>
       <div className="mt-2 mb-5 text-center">
         <h1 className="text-2xl font-semibold tracking-tight">{PEMBUKA.judul}</h1>

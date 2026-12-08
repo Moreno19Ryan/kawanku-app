@@ -42,7 +42,11 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    return [{ source: "/", destination: "/dashboard", permanent: false }];
+    return [
+      { source: "/", destination: "/dashboard", permanent: false },
+      // Alamat lama kuesioner (QR sharing session 6 Des 2026) tetap berlaku.
+      { source: "/kuesioner/usia-mandiri", destination: "/kuesioner/generus", permanent: true },
+    ];
   },
 };
 

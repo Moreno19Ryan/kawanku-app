@@ -9,10 +9,13 @@ import { ucapanSyukur } from "@/lib/label";
 import { rapikanNamaOrang } from "@/lib/teks/nama";
 import {
   BERSEDIA_TERLIBAT,
-  LANGKAH,
   PEMBUKA,
   TERIMA_KASIH_SUB,
   galatLangkah,
+  langkahTampil,
+  opsiTampil,
+  pertanyaanTampil,
+  rapikanPilihan,
   type Jawaban,
   type Langkah,
   type Pertanyaan,
@@ -21,8 +24,8 @@ import {
 type Draf = { jawaban: Jawaban; langkah: number; mulaiAt: number | null };
 type Status = "isi" | "mengirim" | "gagal" | "selesai" | "sudah";
 
-/** 0 = pembuka, 1..4 = bagian A..D. */
-const JUMLAH_BAGIAN = LANGKAH.length;
+/** 0 = pembuka, 1..4 = bagian A..D (bagian C menyesuaikan jenjang). */
+const JUMLAH_BAGIAN = langkahTampil({}).length;
 
 function baca<T>(key: string): T | null {
   try {
@@ -46,7 +49,8 @@ function hapus(key: string) {
 }
 
 /**
- * Form multi-langkah kuesioner Usia Mandiri: Pembuka → A → B → C → D →
+ * Form multi-langkah Kuesioner Generus: Pembuka → A → B → C (keseharian
+ * untuk pelajar / kesiapan menikah untuk mandiri) → D →
  * Terima kasih. Progres disimpan sementara di localStorage (hilang setelah
  * terkirim); setelah terkirim perangkat ini ditandai "sudah mengisi"
  * (penanda ringan, bukan pengaman), dengan tombol "Isi lagi untuk teman"
@@ -91,11 +95,12 @@ export function FormUsiaMandiri({ slug }: { slug: string }) {
     tulis(KEY_DRAF, { jawaban, langkah, mulaiAt } satisfies Draf);
   }, [siap, status, jawaban, langkah, mulaiAt, KEY_DRAF]);
 
-  const bagian: Langkah | null = langkah >= 1 ? LANGKAH[langkah - 1] : null;
+  const bagian: Langkah | null = langkah >= 1 ? (langkahTampil(jawaban)[langkah - 1] ?? null) : null;
   const galat = useMemo(() => (bagian ? galatLangkah(bagian, jawaban) : []), [bagian, jawaban]);
 
   function ubah(key: string, nilai: unknown) {
-    setJawaban((j) => ({ ...j, [key]: nilai }));
+    // Kegiatan menentukan jenjang: pilihan yang tidak berlaku lagi dibuang.
+    setJawaban((j) => (key === "kegiatan" ? rapikanPilihan({ ...j, [key]: nilai }) : { ...j, [key]: nilai }));
   }
 
   function pindah(ke: number) {
@@ -212,7 +217,7 @@ export function FormUsiaMandiri({ slug }: { slug: string }) {
           </p>
         ) : null}
 
-        {bagian.pertanyaan.map((p) => (
+        {pertanyaanTampil(bagian, jawaban).map((p) => (
           <KartuPertanyaan key={p.jenis === "wilayah" ? "wilayah" : p.key} p={p} jawaban={jawaban} ubah={ubah} setJawaban={setJawaban} />
         ))}
 
@@ -384,7 +389,7 @@ function KartuPertanyaan({ p, jawaban, ubah, setJawaban }: PropsPertanyaan) {
       <div role="group" aria-labelledby={idJudul} className="rounded-card bg-surface p-5">
         {judul}
         <div className="flex flex-col gap-2">
-          {p.opsi.map((o) => (
+          {opsiTampil(p.opsi, jawaban).map((o) => (
             <Opsi key={o.nilai} tipe="radio" name={p.key} label={o.label} terpilih={jawaban[p.key] === o.nilai} onChange={() => ubah(p.key, o.nilai)} />
           ))}
         </div>
@@ -411,7 +416,7 @@ function KartuPertanyaan({ p, jawaban, ubah, setJawaban }: PropsPertanyaan) {
           {p.max > 1 ? ` · ${dipilih.length}/${p.max} dipilih` : null}
         </p>
         <div className="flex flex-col gap-2">
-          {p.opsi.map((o) => {
+          {opsiTampil(p.opsi, jawaban).map((o) => {
             const terpilih = dipilih.includes(o.nilai);
             const kunci = !terpilih && penuh && !(p.eksklusif && o.nilai === p.eksklusif);
             return (
