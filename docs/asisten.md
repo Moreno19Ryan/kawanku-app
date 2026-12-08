@@ -219,6 +219,11 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   - Pertanyaan baru dari laporan FGD muda-mudi: teman sebaya, dukungan
     orang tua, cara penyampaian & tempat (penilaian), shalat tepat waktu,
     waktu HP, tantangan & dukungan pelajar, kendala asrama.
+  - Dari aplikasi kuesioner Gemini buatan Reno (dibaca 8 Des 2026) hanya
+    diambil beberapa opsi di pertanyaan yang sudah ada (minder digabung
+    pelajar, kelas fleksibel pekerja shift, orang tua menasihati dengan
+    lembut, ikut menanggung ekonomi keluarga, ta'aruf jujur & terjaga
+    privasinya, bantuan biaya nikah); struktur & nomor pertanyaan tetap.
   - Laporan menyesuaikan isian: slide ringkas disusun dinamis (slide
     pelajar/usia mandiri hanya muncul bila ada respondennya; nomor & total
     slide dihitung), pertanyaan/baris penilaian tanpa jawaban tidak

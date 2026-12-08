@@ -127,7 +127,7 @@ export const LANGKAH: Langkah[] = [
         max: 3,
         lainnya: LAINNYA,
         opsi: [
-          ...hanya("mandiri", "Bentrok jam kerja/shift/kuliah"),
+          ...hanya("mandiri", "Bentrok jam kerja/shift/kuliah", "Minder digabung dengan adik-adik pelajar"),
           ...hanya("pelajar", "Jadwal sekolah/tugas menumpuk", "Bangun kesiangan/kurang tidur"),
           ...opsi(
             "Tidak ada teman sebaya/merasa minder",
@@ -179,7 +179,7 @@ export const LANGKAH: Langkah[] = [
         opsi: [
           ...opsi("Sharing/diskusi interaktif", "Kegiatan outdoor/rihlah", "Olahraga/komunitas hobi"),
           ...hanya("pelajar", "Ice breaking, games & kuis berhadiah", "Kelas khusus yang sudah khatam materi"),
-          ...hanya("mandiri", "Materi karier, finansial & keluarga", "Kelas terpisah dari pelajar"),
+          ...hanya("mandiri", "Materi karier, finansial & keluarga", "Kelas terpisah dari pelajar", "Kelas fleksibel untuk pekerja shift"),
           ...opsi("Pengajian bergilir di rumah jamaah", "Mangkulan materi yang mendalam"),
         ],
       },
@@ -256,6 +256,7 @@ export const LANGKAH: Langkah[] = [
           "Kelas khusus yang sudah khatam materi",
           "Bimbingan mengatur waktu & HP",
           "Tempat cerita/curhat dengan pengurus",
+          "Orang tua menasihati dengan lembut & mau mendengar",
           "Pengajian daring sebagai pengganti",
         ),
       },
@@ -317,6 +318,7 @@ export const LANGKAH: Langkah[] = [
           "Restu orang tua",
           "Merasa ditekan/terburu-buru",
           "Takut/khawatir setelah melihat pernikahan yang gagal",
+          "Ikut menanggung ekonomi keluarga",
           TIDAK_ADA_KENDALA,
           LAINNYA,
         ),
@@ -337,6 +339,8 @@ export const LANGKAH: Langkah[] = [
           "Mediasi komunikasi dengan orang tua",
           "Kelas pembekalan pranikah",
           "Acara UNIK dibagi per rentang usia",
+          "Proses ta'aruf yang jujur & terjaga privasinya",
+          "Bantuan biaya nikah/nikah bersama",
         ),
       },
       {
