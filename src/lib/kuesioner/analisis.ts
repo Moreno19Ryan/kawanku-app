@@ -120,11 +120,16 @@ const TEKS_TABEL = new Set(["gelar", "jurusan"]);
 /** Kunci penggabung: huruf kecil, tanpa spasi & titik ("s.kom" = "S. Kom."). */
 const kunciTeks = (t: string) => t.toLowerCase().replace(/[\s.,]/g, "");
 
-function tabelTeks(baris: BarisRespons[], p: { no: string; key: string; label: string }): TabelPertanyaan {
+function tabelTeks(
+  baris: BarisRespons[],
+  p: { no: string; key: string; label: string; baku?: (t: string) => string },
+): TabelPertanyaan {
   const kelompok = new Map<string, Map<string, number>>();
   for (const b of baris) {
-    const t = teks(b.answers[p.key]);
-    if (!t) continue;
+    const asli = teks(b.answers[p.key]);
+    if (!asli) continue;
+    // Bentuk baku (daftar gelar/jurusan) dulu, lalu sisa beda ejaan digabung lewat kunci.
+    const t = p.baku ? p.baku(asli) : asli;
     const k = kunciTeks(t);
     const m = kelompok.get(k) ?? new Map<string, number>();
     m.set(t, (m.get(t) ?? 0) + 1);

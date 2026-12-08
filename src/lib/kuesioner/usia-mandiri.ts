@@ -16,7 +16,8 @@
 import { DESA_BOARDING, DESA_LAINNYA, PILIHAN_DESA, kelompokDesa } from "@/config/wilayah-bekasi-timur";
 import { PESAN_KATA_KASAR, adaKataKasar } from "@/lib/teks/kata-kasar";
 import { rapikanNamaOrang } from "@/lib/teks/nama";
-import { DAFTAR_JURUSAN } from "./jurusan";
+import { DAFTAR_GELAR, gelarBaku } from "./gelar";
+import { DAFTAR_JURUSAN, jurusanBaku, type SaranIsian } from "./jurusan";
 
 export const SLUG_USIA_MANDIRI = "kuesioner-usia-mandiri-2026-12";
 export const VERSI_KUESIONER = 4;
@@ -45,8 +46,10 @@ export type Pertanyaan =
       max: number;
       panjang?: boolean;
       placeholder?: string;
-      /** Saran isian yang bisa dicari (boleh mengetik di luar daftar). */
-      saran?: readonly string[];
+      /** Saran isian yang bisa dicari (boleh mengetik di luar daftar); `label` ikut dicari. */
+      saran?: readonly SaranIsian[];
+      /** Penyama ejaan saat disimpan (mis. "s.kom" → "S.Kom."), supaya rekap tidak pecah. */
+      baku?: (t: string) => string;
     })
   | (Dasar & { jenis: "pilihan"; opsi: Opsi[] })
   | (Dasar & {
@@ -158,11 +161,13 @@ export const LANGKAH: Langkah[] = [
         jenis: "teks",
         key: "gelar",
         no: "6a",
-        label: "Apa gelarmu?",
+        label: "Apa gelar terakhirmu?",
         wajib: true,
         min: 2,
         max: 40,
-        placeholder: "Contoh: S.Kom., S.Pd., S.E.",
+        placeholder: "Ketik untuk mencari, mis. S.Kom. atau Sarjana Komputer",
+        saran: DAFTAR_GELAR.map((x) => ({ nilai: x.gelar, label: x.nama })),
+        baku: gelarBaku,
         tampil: (j) => mandiri(j) && j.status_sarjana === SARJANA_SUDAH,
       },
       {
@@ -175,6 +180,7 @@ export const LANGKAH: Langkah[] = [
         max: 80,
         placeholder: "Ketik untuk mencari, mis. Teknik Informatika",
         saran: DAFTAR_JURUSAN,
+        baku: jurusanBaku,
         tampil: (j) => mandiri(j) && j.status_sarjana === SARJANA_KULIAH,
       },
     ],
@@ -626,7 +632,7 @@ export function validasiJawaban(masuk: unknown): { ok: true; answers: Jawaban } 
         } else keluar.kelompok = j.kelompok;
       } else if (p.jenis === "teks") {
         const t = p.key === "nama" ? rapikanNamaOrang(j[p.key]) : rapikanTeks(j[p.key]);
-        keluar[p.key] = t || null;
+        keluar[p.key] = (t && p.baku ? p.baku(t) : t) || null;
       } else if (p.jenis === "matriks") {
         const r = j[p.key] as Record<string, number>;
         keluar[p.key] = Object.fromEntries(p.baris.map((b) => [b.nilai, r[b.nilai]]));

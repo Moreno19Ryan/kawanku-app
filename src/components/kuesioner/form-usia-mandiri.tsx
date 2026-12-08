@@ -377,7 +377,14 @@ function KartuPertanyaan({ p, jawaban, ubah, setJawaban }: PropsPertanyaan) {
               value={nilai}
               onChange={(e) => ubah(p.key, e.target.value)}
               // Nama dirapikan saat pindah dari kolom: "muhammad RIZKY" → "Muhammad Rizky".
-              onBlur={p.key === "nama" ? () => ubah(p.key, rapikanNamaOrang(nilai)) : undefined}
+              // Ejaan gelar/jurusan disamakan ke bentuk baku: "s.kom" → "S.Kom.".
+              onBlur={
+                p.key === "nama"
+                  ? () => ubah(p.key, rapikanNamaOrang(nilai))
+                  : p.baku && nilai.trim()
+                    ? () => ubah(p.key, p.baku!(nilai.trim()))
+                    : undefined
+              }
               list={p.saran ? `saran-${p.key}` : undefined}
             />
           )}
@@ -385,7 +392,7 @@ function KartuPertanyaan({ p, jawaban, ubah, setJawaban }: PropsPertanyaan) {
             <>
               <datalist id={`saran-${p.key}`}>
                 {p.saran.map((s) => (
-                  <option key={s} value={s} />
+                  <option key={s.nilai} value={s.nilai} label={s.label} />
                 ))}
               </datalist>
               <span className="mt-1 text-xs text-muted">Pilih dari daftar, atau ketik sendiri bila tidak ada.</span>

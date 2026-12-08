@@ -226,11 +226,17 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
     privasinya, bantuan biaya nikah); struktur & nomor pertanyaan tetap.
   - Versi 4 (Reno, 8 Des 2026): **status muballigh/ot** (opsi menurut jenis
     kelamin lewat `Opsi.syarat`; "Setempat" memunculkan "Sudah pernah
-    tugas?"), **status sarjana** khusus usia mandiri (Sudah → gelar diisi
-    sendiri; Sedang kuliah → jurusan dengan saran dari `DAFTAR_JURUSAN`,
-    `src/lib/kuesioner/jurusan.ts`, boleh mengetik di luar daftar), dan
-    **kendaraan/tebengan**. Gelar & jurusan direkap seperti pilihan
-    (`tabelTeks()`, ejaan sama digabung). Slide "Profil muballigh &
+    tugas?"), **status sarjana** khusus usia mandiri (Sudah → "Apa gelar
+    terakhirmu?" dengan saran `DAFTAR_GELAR`, `src/lib/kuesioner/gelar.ts`:
+    S1, D4, profesi, S2, S3, gelar lama, gelar luar negeri; Sedang kuliah →
+    jurusan dengan saran `DAFTAR_JURUSAN`, `src/lib/kuesioner/jurusan.ts`:
+    ±270 program studi umum, teknik, kesehatan, bisnis, vokasi, kedinasan,
+    pelayaran, agama, dengan nama Inggris ikut dicari), dan
+    **kendaraan/tebengan**. Kolom pencarian boleh diisi di luar daftar;
+    isian disamakan ke bentuk baku saat pindah kolom & disimpan
+    (`gelarBaku()`: "s kom" → "S.Kom."; `jurusanBaku()`: "Computer
+    Science" → "Ilmu Komputer"), lalu direkap seperti pilihan
+    (`tabelTeks()`, sisa beda ejaan digabung). Slide "Profil muballigh &
     pendidikan" hanya muncul bila ada jawabannya; laporan lengkap memuat
     tabel **Tebengan per kelompok** (nama yang butuh barengan & yang siap
     memberi tebengan) dan Asisten menyarankan memasangkan keduanya.
