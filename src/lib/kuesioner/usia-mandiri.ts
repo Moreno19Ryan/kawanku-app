@@ -1,7 +1,8 @@
 /**
  * Kuesioner Usia Mandiri (tindak lanjut FGD Penerobosan Muda-Mudi Pusat,
  * sharing session Bekasi Timur 6 Des 2026). Satu sumber untuk:
- *   - form multi-langkah di /kuesioner/usia-mandiri (klien),
+ *   - form multi-langkah di /kuesioner/generus (klien; alamat lama
+ *     /kuesioner/usia-mandiri dialihkan ke sini),
  *   - validasi kiriman di route handler (server),
  *   - rekap pengembang di /dev/event/[slug].
  *

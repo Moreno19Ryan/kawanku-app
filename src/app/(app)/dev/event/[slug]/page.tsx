@@ -40,7 +40,7 @@ import { tanggalJam } from "@/lib/waktu";
 export const metadata: Metadata = { title: "Rekap event" };
 
 /** Halaman publik per event (untuk tautan & QR). */
-const HALAMAN_PUBLIK: Record<string, string> = { [SLUG_USIA_MANDIRI]: "/kuesioner/usia-mandiri" };
+const HALAMAN_PUBLIK: Record<string, string> = { [SLUG_USIA_MANDIRI]: "/kuesioner/generus" };
 
 /**
  * Rekap kuesioner event publik. Hanya pengembang (sistem.kelola, dan aal2
