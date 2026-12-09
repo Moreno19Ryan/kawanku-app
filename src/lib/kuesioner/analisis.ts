@@ -280,13 +280,27 @@ const SAPAAN = "mas|mbak|mba|kak|ka|bang|abang|teh|aa|akh|ukh|ukhti|akhi|pak|bap
 const BUKAN_NAMA = new Set(
   [...DESA_BEKASI_TIMUR.flatMap((d) => d.nama.toLowerCase().split(" ")), "desa", "kelompok", "yang", "dan", "untuk", "dengan", "muda", "mudi"],
 );
+/**
+ * Kata umum (sering di jawaban) yang juga dipakai sebagai nama orang: hanya
+ * disamarkan bila ditulis berhuruf kapital ("Faqih"), supaya "alim, faqih,
+ * rukun" tidak ikut menjadi "(nama)".
+ */
+const KATA_UMUM_NAMA = new Set(
+  (
+    "alim faqih faham paham sholih sholihah soleh saleh amanah amin rukun kompak budi luhur jujur sabar ikhlas " +
+    "syukur rahmat hidayah iman ilmu nur cahaya putra putri indah bahagia mulia fajar bintang lestari wahyu " +
+    "berkah barokah damai setia cinta sehat adil bijak teguh tegar kuat ayu bagus gagah harapan mutiara embun " +
+    "pelangi surya intan permata mega langit bumi salam aman rizki rezeki sejahtera makmur"
+  ).split(" "),
+);
 /** Huruf pembentuk kata (termasuk huruf beraksen & apostrof dalam nama). */
 const HURUF = "A-Za-zÀ-ÖØ-öø-ÿ'";
 
 /**
  * Penyamar nama di jawaban terbuka: kata yang sama dengan bagian nama
  * responden (≥ 3 huruf) dan kata sesudah sapaan ("Mas Budi") diganti
- * "(nama)". Sengaja condong menyamarkan berlebih daripada membocorkan.
+ * "(nama)". Sengaja condong menyamarkan berlebih daripada membocorkan;
+ * pengecualiannya kata umum (`KATA_UMUM_NAMA`) yang ditulis huruf kecil.
  */
 export function penyamarNama(nama: string[]): (t: string) => string {
   const kata = new Set<string>();
@@ -298,7 +312,9 @@ export function penyamarNama(nama: string[]): (t: string) => string {
   const reSapaan = new RegExp(`(?<![${HURUF}])(${SAPAAN})\\.?\\s+[A-ZÀ-Ö][${HURUF}]+`, "gu");
   return (t) => {
     let h = t.replace(reSapaan, (_, s: string) => `${s} (nama)`);
-    if (reNama) h = h.replace(reNama, "(nama)");
+    if (reNama) {
+      h = h.replace(reNama, (k) => (KATA_UMUM_NAMA.has(k.toLowerCase()) && k[0] === k[0].toLowerCase() ? k : "(nama)"));
+    }
     return h.replace(/\(nama\)(\s+\(nama\))+/g, "(nama)");
   };
 }
