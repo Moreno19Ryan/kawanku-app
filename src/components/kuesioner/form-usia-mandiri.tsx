@@ -418,13 +418,16 @@ function KartuPertanyaan({ p, jawaban, ubah, setJawaban }: PropsPertanyaan) {
 
   if (p.jenis === "banyak") {
     const dipilih = Array.isArray(jawaban[p.key]) ? (jawaban[p.key] as string[]) : [];
-    const penuh = dipilih.length >= p.max;
+    const tampil = opsiTampil(p.opsi, jawaban);
+    // Batas tidak melebihi opsi yang tampil (opsi khusus jenjang lain disembunyikan).
+    const maks = Math.min(p.max, tampil.length);
+    const penuh = dipilih.length >= maks;
     const ganti = (nilai: string) => {
       let baru: string[];
       if (dipilih.includes(nilai)) baru = dipilih.filter((x) => x !== nilai);
       else if (p.eksklusif && nilai === p.eksklusif) baru = [nilai];
       else baru = [...dipilih.filter((x) => x !== p.eksklusif), nilai];
-      if (baru.length > p.max) return;
+      if (baru.length > maks) return;
       ubah(p.key, baru);
     };
     return (
@@ -432,10 +435,10 @@ function KartuPertanyaan({ p, jawaban, ubah, setJawaban }: PropsPertanyaan) {
         {judul}
         <p className="-mt-2 mb-3 text-sm text-muted">
           {p.petunjuk}
-          {p.max > 1 ? ` · ${dipilih.length}/${p.max} dipilih` : null}
+          {maks > 1 ? ` · ${dipilih.length}/${maks} dipilih` : null}
         </p>
         <div className="flex flex-col gap-2">
-          {opsiTampil(p.opsi, jawaban).map((o) => {
+          {tampil.map((o) => {
             const terpilih = dipilih.includes(o.nilai);
             const kunci = !terpilih && penuh && !(p.eksklusif && o.nilai === p.eksklusif);
             return (
