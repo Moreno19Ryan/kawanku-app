@@ -61,7 +61,7 @@ async function Lembar({
   return (
     <div className="flex flex-col gap-4">
       <PilihEkspor c={c} />
-      {c.format === "lengkap" ? <LaporanKuesionerLengkap {...props} masukanPengurus={!c.desa} /> : <LaporanKuesioner {...props} />}
+      {c.format === "lengkap" ? <LaporanKuesionerLengkap {...props} tingkatDaerah={!c.desa} /> : <LaporanKuesioner {...props} />}
     </div>
   );
 }

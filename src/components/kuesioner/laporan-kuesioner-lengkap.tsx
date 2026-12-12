@@ -95,9 +95,10 @@ function TabelOpsiKecil({ t }: { t: TabelPertanyaan }) {
  * pertanyaan, daftar yang bersedia terlibat (nama & WhatsApp), dan jawaban
  * terbuka beserta nama responden & desa/kelompok (nama orang lain di dalam
  * isian disamarkan). Isian berkata kasar disensor dan tanpa nama. Jawaban
- * yang menyangkut pengurus (`menyangkutPengurus()`) hanya dimuat bila
- * `masukanPengurus` (tingkat daerah), tanpa kelompok; di laporan desa/
- * kelompok cukup jumlahnya. Untuk pengurus berwenang; hanya pengembang yang
+ * yang menyangkut pengurus (`menyangkutPengurus()`) dipisah ke bagian
+ * sendiri tanpa nama (koreksi Reno, 12 Des 2026: dimuat di semua tingkat);
+ * tingkat daerah bertanda desa, tingkat desa/kelompok tanpa keterangan
+ * wilayah supaya penulisnya tidak mudah dikenali. Untuk pengurus berwenang; hanya pengembang yang
  * bisa membukanya (/cetak/kuesioner).
  */
 export function LaporanKuesionerLengkap({
@@ -105,14 +106,14 @@ export function LaporanKuesionerLengkap({
   baris,
   cakupan,
   opsi,
-  masukanPengurus = false,
+  tingkatDaerah = false,
 }: {
   judul: string;
   baris: BarisRespons[];
   cakupan: string;
   opsi?: OpsiAnalisis;
-  /** Tampilkan jawaban yang menyangkut pengurus (hanya tingkat daerah). */
-  masukanPengurus?: boolean;
+  /** Laporan tingkat daerah: masukan tentang pengurus bertanda desa. */
+  tingkatDaerah?: boolean;
 }) {
   const a = analisisKuesioner(baris, opsi);
   const periode = a.pertama && a.terakhir ? (tgl(a.pertama) === tgl(a.terakhir) ? tgl(a.pertama) : `${tgl(a.pertama)} – ${tgl(a.terakhir)}`) : "belum ada jawaban";
@@ -368,34 +369,29 @@ export function LaporanKuesionerLengkap({
           <p className="text-paper-muted">Belum ada jawaban terbuka.</p>
         )}
 
-        {tentangPengurus.length > 0 &&
-          (masukanPengurus ? (
-            <section>
-              <Judul>{no()}. Masukan tentang pengurus ({tentangPengurus.length})</Judul>
-              <p className="mb-[2mm] rounded-[2mm] border border-paper-waspada/40 bg-paper-waspada-soft px-[4mm] py-[2mm] text-[8pt] text-paper-waspada">
-                Jawaban terbuka yang menyangkut pengurus. Hanya dimuat di laporan tingkat daerah dan tidak disertakan di laporan
-                desa/kelompok. Mohon disikapi dengan bijak dan dibahas di tingkat yang tepat.
-              </p>
-              <table className="w-full border-collapse text-[8.5pt]">
-                <tbody>
-                  {tentangPengurus.map((x) => {
-                    const b = peta.get(x.id);
-                    return (
-                      <tr key={`${x.label}|${x.id}`} className="break-inside-avoid">
-                        <td className={`${TD} w-[40mm] text-paper-muted`}>{b ? namaDesa(b.answers) : ""}</td>
-                        <td className={TD}>{sensorKataKasar(samar(x.teks))}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </section>
-          ) : (
-            <p className="mt-[2mm] text-[8pt] text-paper-muted">
-              {tentangPengurus.length} jawaban terbuka yang menyangkut pengurus tidak dimuat di laporan ini; disampaikan
-              melalui laporan tingkat daerah.
+        {tentangPengurus.length > 0 && (
+          <section>
+            <Judul>{no()}. Masukan tentang pengurus ({tentangPengurus.length})</Judul>
+            <p className="mb-[2mm] rounded-[2mm] border border-paper-waspada/40 bg-paper-waspada-soft px-[4mm] py-[2mm] text-[8pt] text-paper-waspada">
+              Jawaban terbuka yang menyangkut pengurus, ditampilkan tanpa nama
+              {tingkatDaerah ? "" : " dan tanpa keterangan wilayah"}. Mohon disikapi dengan bijak, tidak dicari
+              siapa penulisnya, dan dibahas di tingkat yang tepat.
             </p>
-          ))}
+            <table className="w-full border-collapse text-[8.5pt]">
+              <tbody>
+                {tentangPengurus.map((x) => {
+                  const b = peta.get(x.id);
+                  return (
+                    <tr key={`${x.label}|${x.id}`} className="break-inside-avoid">
+                      {tingkatDaerah ? <td className={`${TD} w-[40mm] text-paper-muted`}>{b ? namaDesa(b.answers) : ""}</td> : null}
+                      <td className={TD}>{sensorKataKasar(samar(x.teks))}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
+        )}
 
         <footer className="mt-[8mm] grid grid-cols-[1fr_auto] items-end gap-[6mm] rounded-[2.5mm] bg-paper-aksen-soft px-[5mm] py-[3.5mm] break-inside-avoid">
           <div>
