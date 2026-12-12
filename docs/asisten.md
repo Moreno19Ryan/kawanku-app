@@ -142,10 +142,10 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   dalam isian disamarkan; tanpa jawaban per responden supaya laporan tidak
   terlalu tebal) untuk diserahkan ke pengurus kelompok/desa/daerah yang
   berwenang. Jawaban yang menyangkut pengurus (mis. usul mengganti ketua;
-  `menyangkutPengurus()`) tidak dikutip di slide maupun laporan
-  desa/kelompok (cukup jumlahnya), karena laporan itu juga diolah pengurus
-  setempat; hanya laporan lengkap tingkat daerah yang memuatnya, bertanda
-  desa saja. Logo laporan: logo KMM Bekasi Timur berwarna (`LogoKuesioner`,
+  `menyangkutPengurus()`) tidak dikutip di slide (cukup jumlahnya); laporan
+  lengkap memuatnya di bagian tersendiri tanpa nama di semua tingkat
+  (koreksi Reno, 12 Des 2026): tingkat daerah bertanda desa, tingkat
+  desa/kelompok tanpa keterangan wilayah. Logo laporan: logo KMM Bekasi Timur berwarna (`LogoKuesioner`,
   `public/brand/kmm/`). Keahlian berejaan beda digabung
   (`daftarKeahlian()`), isian kosong tidak dikutip di slide.
 - Kop kedua laporan kuesioner: judul di kiri, logo KMM di kanan
@@ -170,7 +170,7 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   Jejak aktivitas). Ubin laporan lengkap & kolom CSV memakai deteksi ini.
 - Laporan lengkap (koreksi Reno, 7 Des 2026): jawaban terbuka menampilkan
   **nama responden** + desa/kelompok; isian yang menyangkut pengurus tetap
-  dipisah (tingkat daerah saja, tanpa nama) dan isian berkata kasar
+  dipisah (tanpa nama; sejak 12 Des 2026 di semua tingkat) dan isian berkata kasar
   disensor tanpa nama. Nama orang lain di dalam isian tetap disamarkan.
 - Laporan per wilayah & tata letak cetak (koreksi Reno, 7 Des 2026):
   - "Ganda" = **kemungkinan orang yang sama** (bukan isian yang sama), dan
