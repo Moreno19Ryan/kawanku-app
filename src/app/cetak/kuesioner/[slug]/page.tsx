@@ -8,13 +8,18 @@ import { LaporanKuesionerLengkap } from "@/components/kuesioner/laporan-kuesione
 import { FormOtomatis } from "@/components/ui/form-otomatis";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { wajibIzin } from "@/lib/auth/admin";
-import { bacaCakupan, judulCakupan, saringCakupan, totalKelompokCakupan, type Cakupan } from "@/lib/kuesioner/cakupan";
+import { bacaCakupan, judulCakupan, namaFileLaporan, saringCakupan, totalKelompokCakupan, type Cakupan } from "@/lib/kuesioner/cakupan";
 import { getRekapEvent } from "@/lib/kuesioner/dev";
 
-export const metadata: Metadata = {
-  title: "Laporan kuesioner",
-  robots: { index: false },
-};
+/**
+ * Judul halaman = nama file saat "Simpan sebagai PDF", jadi dibedakan per
+ * format & wilayah (tanpa "(1)" di belakang): mis. "Laporan Kuesioner
+ * Ringkas - Daerah Bekasi Timur - 14 Des 2026".
+ */
+export async function generateMetadata({ searchParams }: PageProps<"/cetak/kuesioner/[slug]">): Promise<Metadata> {
+  await connection();
+  return { title: { absolute: namaFileLaporan(bacaCakupan(await searchParams), new Date()) }, robots: { index: false } };
+}
 
 /**
  * Ekspor laporan hasil kuesioner event (di luar layout admin), hanya

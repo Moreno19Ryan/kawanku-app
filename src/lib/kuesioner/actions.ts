@@ -87,3 +87,47 @@ export async function gabungResponsEvent(_prev: StateAksi, formData: FormData): 
   refresh();
   return { pesan: "Jawaban sudah digabungkan. Isian aslinya tetap tersimpan sebagai arsip." };
 }
+
+const POLA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Tandai dua isian "bukan orang yang sama" (hanya pengembang; RLS & aal2
+ * tetap pembatasnya, tercatat di Jejak aktivitas). Pasangan ini tidak
+ * muncul lagi di Kemungkinan orang yang sama dan tidak ditandai ganda di
+ * ekspor CSV. Isian tidak diubah sama sekali.
+ */
+export async function tandaiBukanGanda(_prev: StateAksi, formData: FormData): Promise<StateAksi> {
+  const supabase = await createClient();
+  const admin = await bacaAdmin(supabase);
+  if (!admin || !punyaIzin(admin, "sistem.kelola")) {
+    return { galat: "Mohon maaf, tindakan ini di luar wewenang akun ini." };
+  }
+
+  const a = String(formData.get("a") ?? "").toLowerCase();
+  const b = String(formData.get("b") ?? "").toLowerCase();
+  if (!POLA_UUID.test(a) || !POLA_UUID.test(b) || a === b) return { galat: "Mohon maaf, pilih dua jawaban yang berbeda." };
+
+  const [respons_a, respons_b] = a < b ? [a, b] : [b, a];
+  const { error } = await supabase.from("event_bukan_ganda").insert({ respons_a, respons_b });
+  // 23505 = sudah pernah ditandai: anggap berhasil.
+  if (error && error.code !== "23505") return { galat: "Mohon maaf, tanda belum berhasil disimpan. Silakan coba lagi." };
+
+  refresh();
+  return { pesan: "Ditandai bukan orang yang sama." };
+}
+
+/** Batalkan tanda "bukan orang yang sama"; pasangannya bisa muncul lagi. */
+export async function batalkanBukanGanda(_prev: StateAksi, formData: FormData): Promise<StateAksi> {
+  const supabase = await createClient();
+  const admin = await bacaAdmin(supabase);
+  if (!admin || !punyaIzin(admin, "sistem.kelola")) {
+    return { galat: "Mohon maaf, tindakan ini di luar wewenang akun ini." };
+  }
+
+  const id = String(formData.get("id") ?? "");
+  const { data, error } = await supabase.from("event_bukan_ganda").delete().eq("id", id).select("id");
+  if (error || !data?.length) return { galat: "Mohon maaf, tanda belum berhasil dibatalkan. Silakan coba lagi." };
+
+  refresh();
+  return { pesan: "Tanda dibatalkan." };
+}

@@ -30,6 +30,17 @@ export function judulCakupan(c: Cakupan): string {
   return c.kelompok ? `Desa ${c.desa} · ${c.kelompok}` : c.desa === DESA_BOARDING ? c.desa : `Desa ${c.desa}`;
 }
 
+/** Nama file ekspor (judul halaman cetak): format, wilayah, dan tanggal WIB. */
+export function namaFileLaporan(c: Cakupan, kini: Date): string {
+  const format = c.format === "lengkap" ? "Lengkap (Rahasia)" : "Ringkas";
+  const wilayah = !c.desa
+    ? "Daerah Bekasi Timur"
+    : [c.desa === DESA_BOARDING ? c.desa : `Desa ${c.desa}`, c.kelompok ?? ""].filter(Boolean).join(" - ");
+  const tanggal = kini.toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric" });
+  // Garis miring & titik dua tidak boleh di nama file.
+  return `Laporan Kuesioner ${format} - ${wilayah} - ${tanggal}`.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ");
+}
+
 export function saringCakupan(baris: BarisRespons[], c: Cakupan): BarisRespons[] {
   return terapkanFilter(baris, { desa: c.desa, kelompok: c.kelompok });
 }

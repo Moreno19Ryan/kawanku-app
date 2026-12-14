@@ -296,12 +296,18 @@ function buatUnionFind(ids: string[]) {
   return { akar, gabung: (p: string, q: string) => induk.set(akar(p), akar(q)) };
 }
 
+/** Kunci satu pasangan isian (urut, sama dengan event_bukan_ganda: respons_a < respons_b). */
+export function kunciPasangan(a: string, b: string): string {
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
 /**
- * Cari gugus kemungkinan isian ganda. Supaya ringan, pasangan hanya
- * dibandingkan bila sekelompok (desa + kelompok sama) atau nomor HP-nya
+ * Cari gugus kemungkinan isian ganda. Pasangan di `bukanGanda` (kunci dari
+ * `kunciPasangan`, sudah ditandai pengembang "bukan orang yang sama")
+ * dilewati. Supaya ringan, pasangan hanya dibandingkan bila sekelompok (desa + kelompok sama) atau nomor HP-nya
  * sama (mis. salah memilih desa); tidak semua respons saling dibandingkan.
  */
-export function cariGanda(baris: readonly BarisRespons[]): GugusGanda[] {
+export function cariGanda(baris: readonly BarisRespons[], bukanGanda: ReadonlySet<string> = new Set()): GugusGanda[] {
   const fitur = baris.map(siapkanFitur);
   tandaiPerangkatUmum(fitur);
   const blok = new Map<string, Fitur[]>();
@@ -317,8 +323,8 @@ export function cariGanda(baris: readonly BarisRespons[]): GugusGanda[] {
     for (let i = 0; i < isi.length; i++) {
       for (let j = i + 1; j < isi.length; j++) {
         const [x, y] = [isi[i], isi[j]];
-        const kunci = x.baris.id < y.baris.id ? `${x.baris.id}|${y.baris.id}` : `${y.baris.id}|${x.baris.id}`;
-        if (sudah.has(kunci)) continue;
+        const kunci = kunciPasangan(x.baris.id, y.baris.id);
+        if (sudah.has(kunci) || bukanGanda.has(kunci)) continue;
         sudah.add(kunci);
         const { skor, alasan } = skorFitur(x, y);
         if (skor < AMBANG_MUNGKIN) continue;

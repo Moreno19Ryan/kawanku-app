@@ -192,6 +192,14 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   - Perangkat yang dipakai lebih dari 3 nama berbeda (HP panitia / jenis HP
     umum; sidik perangkat hanya jenis HP + browser) tidak dihitung sebagai
     bukti (`BATAS_PERANGKAT_UMUM`).
+  - **Bukan orang yang sama** (Reno, 14 Des 2026, migrasi
+    `20261214150000_bukan_ganda`): pasangan yang sudah diperiksa dan ternyata
+    dua orang dicatat di `event_bukan_ganda` (urut `respons_a < respons_b`,
+    hanya pengembang, tercatat di Jejak). `cariGanda(baris, bukanGanda)`
+    melewati pasangan itu, jadi tidak muncul lagi dan tidak ditandai ganda
+    di CSV; isian tidak diubah. Daftar "Sudah diperiksa" di halaman rekap
+    bisa membatalkan tandanya. Tanda ikut terhapus bila salah satu isian
+    dihapus.
 - Laporan lengkap **tingkat daerah** (Reno, 14 Des 2026,
   `LaporanDaerahRinci`): tambahan "Sebaran jawaban per desa" (setiap
   pertanyaan: jumlah & persen per desa, plus rata-rata penilaian per desa)
