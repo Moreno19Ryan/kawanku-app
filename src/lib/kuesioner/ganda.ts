@@ -17,7 +17,7 @@
  * menggabungkan tetap di tangan pengembang.
  */
 import { namaDesa, namaKelompok, type BarisRespons } from "./rekap";
-import { BERSEDIA_TERLIBAT, semuaPertanyaan, type Jawaban } from "./usia-mandiri";
+import { BERSEDIA_TERLIBAT, langkahTampil, opsiTampil, pertanyaanTampil, semuaPertanyaan, type Jawaban } from "./usia-mandiri";
 
 // ---------------------------------------------------------------------
 // Pembanding teks
@@ -155,7 +155,8 @@ export type GugusGanda = {
  *
  *   nama sama persis +4 · sangat mirip/terkandung +3 · panggilan +2 · beda −3
  *   desa & kelompok sama +2 · berbeda −2
- *   perangkat & browser sama +2
+ *   perangkat & browser sama +2 (tidak dihitung bila perangkat itu dipakai
+ *   lebih dari 3 nama berbeda)
  *   nomor HP sama +5 · berbeda (keduanya terisi) −4
  *
  * Contoh: nama sama + sekelompok = 6 (mungkin); ditambah perangkat sama = 8
@@ -184,7 +185,17 @@ type Fitur = {
   wilayah: string;
   hp: string;
   perangkat: string;
+  /** Perangkat yang dipakai banyak orang (HP panitia, atau jenis HP & browser yang sangat umum). */
+  perangkatUmum: boolean;
 };
+
+/**
+ * Sidik perangkat hanya jenis HP + browser (bukan nomor unik perangkat),
+ * jadi banyak orang bisa sama, apalagi saat mengisi bergantian di satu HP.
+ * Perangkat yang dipakai lebih dari `BATAS_PERANGKAT_UMUM` nama berbeda
+ * tidak dihitung sebagai bukti.
+ */
+export const BATAS_PERANGKAT_UMUM = 3;
 
 /** Nomor HP dirapikan ke bentuk 8xxxxxxxxx (tanpa 0/62/+62 di depan). */
 export function rapikanHp(v: unknown): string {
@@ -200,7 +211,7 @@ function kunciWilayah(a: Jawaban): string {
 
 function siapkanFitur(b: BarisRespons): Fitur {
   const nama = rapikanNama(b.answers.nama);
-  return { baris: b, nama, token: tokenNama(nama), wilayah: kunciWilayah(b.answers), hp: rapikanHp(b.answers.whatsapp), perangkat: b.user_agent_hash ?? "" };
+  return { baris: b, nama, token: tokenNama(nama), wilayah: kunciWilayah(b.answers), hp: rapikanHp(b.answers.whatsapp), perangkat: b.user_agent_hash ?? "", perangkatUmum: false };
 }
 
 function skorFitur(x: Fitur, y: Fitur): { skor: number; alasan: string[] } {
@@ -234,8 +245,11 @@ function skorFitur(x: Fitur, y: Fitur): { skor: number; alasan: string[] } {
   }
 
   if (x.perangkat && x.perangkat === y.perangkat) {
-    skor += POIN.perangkatSama;
-    alasan.push("perangkat & browser sama");
+    if (x.perangkatUmum) alasan.push("perangkat sama, tetapi dipakai banyak responden (tidak dihitung)");
+    else {
+      skor += POIN.perangkatSama;
+      alasan.push("perangkat & browser sama");
+    }
   }
 
   if (x.hp && y.hp) {
@@ -250,9 +264,19 @@ function skorFitur(x: Fitur, y: Fitur): { skor: number; alasan: string[] } {
   return { skor, alasan };
 }
 
-/** Skor & alasan untuk satu pasangan respons. */
-export function nilaiPasangan(x: BarisRespons, y: BarisRespons): { skor: number; alasan: string[] } {
-  return skorFitur(siapkanFitur(x), siapkanFitur(y));
+/** Tandai perangkat yang dipakai lebih dari `BATAS_PERANGKAT_UMUM` nama berbeda. */
+function tandaiPerangkatUmum(fitur: Fitur[]) {
+  const nama = new Map<string, Set<string>>();
+  for (const f of fitur) if (f.perangkat) nama.set(f.perangkat, (nama.get(f.perangkat) ?? new Set()).add(f.nama));
+  for (const f of fitur) f.perangkatUmum = (nama.get(f.perangkat)?.size ?? 0) > BATAS_PERANGKAT_UMUM;
+}
+
+/** Skor & alasan untuk satu pasangan respons; `semua` = seluruh respons (untuk menilai perangkat umum). */
+export function nilaiPasangan(x: BarisRespons, y: BarisRespons, semua: readonly BarisRespons[] = [x, y]): { skor: number; alasan: string[] } {
+  const fitur = semua.map(siapkanFitur);
+  tandaiPerangkatUmum(fitur);
+  const cari = (b: BarisRespons) => fitur.find((f) => f.baris.id === b.id) ?? siapkanFitur(b);
+  return skorFitur(cari(x), cari(y));
 }
 
 /** Union-find sederhana (dengan pemadatan jalur). */
@@ -279,6 +303,7 @@ function buatUnionFind(ids: string[]) {
  */
 export function cariGanda(baris: readonly BarisRespons[]): GugusGanda[] {
   const fitur = baris.map(siapkanFitur);
+  tandaiPerangkatUmum(fitur);
   const blok = new Map<string, Fitur[]>();
   const masuk = (k: string, f: Fitur) => blok.set(k, [...(blok.get(k) ?? []), f]);
   for (const f of fitur) {
@@ -340,6 +365,8 @@ export function kunciBerbeda(a: Jawaban, b: Jawaban): string[] {
 export type CaraGabung = "terbaru" | "keduanya" | "lebih lengkap";
 
 const PEMISAH_TEKS = " | ";
+/** Keahlian dipisah koma, supaya tetap terhitung per butir di daftar keahlian. */
+const pemisahTeks = (k: string) => (k === "keahlian" ? ", " : PEMISAH_TEKS);
 
 /** Pertanyaan teks bebas yang isinya disimpan keduanya (bukan data tunggal seperti gelar/jurusan). */
 function teksDisimpanKeduanya(k: string): boolean {
@@ -380,12 +407,15 @@ export function gabungJawaban(isian: readonly Jawaban[]): Jawaban {
   if (!isian.length) return {};
   const terbaru = isian[isian.length - 1];
   const hasil: Jawaban = { ...terbaru };
+  /** Kunci yang diisi dari isian lama (bukan dari isian terbaru). */
+  const dariLama = new Set<string>();
   for (const lain of isian.slice(0, -1).reverse()) {
     for (const [k, v] of Object.entries(lain)) {
       if (kosong(v)) continue;
       const kini = hasil[k];
       if (kosong(kini)) {
         hasil[k] = v;
+        dariLama.add(k);
         continue;
       }
       if (k === "nama") {
@@ -404,12 +434,44 @@ export function gabungJawaban(isian: readonly Jawaban[]): Jawaban {
         if (eksklusif && semua.length > 1) semua = semua.filter((o) => o !== eksklusif);
         hasil[k] = semua;
       } else if (typeof kini === "string" && typeof v === "string") {
-        const bagian = [...v.split(PEMISAH_TEKS), ...kini.split(PEMISAH_TEKS)].map((t) => t.trim()).filter(Boolean);
-        hasil[k] = [...new Map(bagian.map((t) => [t.toLowerCase(), t])).values()].join(PEMISAH_TEKS);
+        const pisah = pemisahTeks(k);
+        const bagian = [...v.split(pisah.trim()), ...kini.split(pisah.trim())].map((t) => t.trim()).filter(Boolean);
+        hasil[k] = [...new Map(bagian.map((t) => [t.toLowerCase(), t])).values()].join(pisah);
       }
     }
   }
+  rapikanSesuaiJenjang(hasil, terbaru, dariLama);
   // Nomor WhatsApp hanya disimpan bila bersedia terlibat (sama dengan validasi isian).
   if (!BERSEDIA_TERLIBAT.includes(teks(hasil.kesediaan_terlibat))) hasil.whatsapp = null;
   return hasil;
+}
+
+/**
+ * Supaya jawaban gabungan tidak "bingung": bila isian lama berasal dari
+ * jenjang atau jenis kelamin yang berbeda (mis. dulu pelajar, sekarang
+ * kerja), pertanyaan & opsi yang tidak berlaku lagi untuk jawaban terbaru
+ * tidak ikut dibawa dari isian lama, sehingga satu orang tidak terhitung
+ * di bagian pelajar sekaligus usia mandiri. Yang berasal dari isian
+ * terbaru, dan nilai lama yang tidak dikenal kuesioner versi ini, dibiarkan.
+ * Isi aslinya tetap ada di arsip.
+ */
+function rapikanSesuaiJenjang(hasil: Jawaban, terbaru: Jawaban, dariLama: Set<string>) {
+  const berlaku = new Set(
+    langkahTampil(hasil)
+      .flatMap((l) => pertanyaanTampil(l, hasil))
+      .flatMap((p) => (p.jenis === "wilayah" ? [] : [p.key])),
+  );
+  for (const p of semuaPertanyaan()) {
+    if (!berlaku.has(p.key)) {
+      for (const k of [p.key, `${p.key}_lainnya`]) if (dariLama.has(k)) delete hasil[k];
+      continue;
+    }
+    if (p.jenis !== "banyak" || !Array.isArray(hasil[p.key])) continue;
+    const dikenal = new Set(p.opsi.map((o) => o.nilai));
+    const sah = new Set(opsiTampil(p.opsi, hasil).map((o) => o.nilai));
+    const milikTerbaru = new Set(Array.isArray(terbaru[p.key]) ? (terbaru[p.key] as unknown[]).map(teks) : []);
+    const pilih = (hasil[p.key] as unknown[]).filter((o) => milikTerbaru.has(teks(o)) || !dikenal.has(teks(o)) || sah.has(teks(o)));
+    hasil[p.key] = pilih;
+    if (p.lainnya && !pilih.includes(p.lainnya) && dariLama.has(`${p.key}_lainnya`)) delete hasil[`${p.key}_lainnya`];
+  }
 }

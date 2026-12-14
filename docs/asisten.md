@@ -185,7 +185,13 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
     Isi asli isian terbaru disalin ke `answers_asli`; isian lama tetap utuh
     dengan `digabung_ke` (arsip, tidak dihitung di laporan; ikut terhapus
     bila isian gabungannya dihapus). Isian asli bisa dilihat di Daftar
-    responden ("Gabungan dari N isian").
+    responden ("Gabungan dari N isian"). Bila jenjang/jenis kelamin isian lama
+    berbeda, pertanyaan & opsi yang tidak berlaku untuk jawaban terbaru tidak
+    dibawa dari isian lama (`rapikanSesuaiJenjang`). Keahlian digabung
+    dengan koma (tetap terhitung per butir).
+  - Perangkat yang dipakai lebih dari 3 nama berbeda (HP panitia / jenis HP
+    umum; sidik perangkat hanya jenis HP + browser) tidak dihitung sebagai
+    bukti (`BATAS_PERANGKAT_UMUM`).
 - Laporan lengkap **tingkat daerah** (Reno, 14 Des 2026,
   `LaporanDaerahRinci`): tambahan "Sebaran jawaban per desa" (setiap
   pertanyaan: jumlah & persen per desa, plus rata-rata penilaian per desa)

@@ -540,7 +540,7 @@ function DaftarResponden({ baris, arsip, ganda, slug }: { baris: BarisRespons[];
               </details>
             ) : null}
             <div className="mt-2 flex">
-              <TombolHapusRespons id={b.id} slug={slug} nama={String(b.answers.nama ?? "responden ini")} />
+              <TombolHapusRespons id={b.id} slug={slug} nama={String(b.answers.nama ?? "responden ini")} jumlahArsip={arsipDari.get(b.id)?.length ?? 0} />
             </div>
           </details>
         </li>

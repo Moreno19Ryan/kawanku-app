@@ -56,17 +56,17 @@ function TabelSebaranDesa({ t, desa, perDesa }: { t: TabelPertanyaan; desa: stri
           · {t.n} menjawab{t.jenis === "banyak" ? " · boleh lebih dari satu" : ""}
         </span>
       </p>
-      <table className="w-full table-fixed border-collapse text-[7.5pt]">
+      <table className="w-full table-fixed border-collapse text-[7pt]">
         <thead>
           <tr>
-            <th className={`${TH} w-[75mm]`}>Jawaban</th>
+            <th className={`${TH} w-[58mm]`}>Jawaban</th>
             {desa.map((d) => (
-              <th key={d} className={`${TH} text-right`}>
-                {d}
+              <th key={d} className={`${TH} text-right [overflow-wrap:anywhere]`}>
+                {d.replace(/\//g, "/\u200b")}
                 <span className="block font-normal text-paper-muted">n={perDesa.get(d)?.get(t.key)?.n ?? 0}</span>
               </th>
             ))}
-            <th className={`${TH} text-right`}>
+            <th className={`${TH} text-right [overflow-wrap:anywhere]`}>
               Semua desa
               <span className="block font-normal text-paper-muted">n={t.n}</span>
             </th>
@@ -79,7 +79,7 @@ function TabelSebaranDesa({ t, desa, perDesa }: { t: TabelPertanyaan; desa: stri
               {desa.map((d) => {
                 const x = perDesa.get(d)?.get(t.key)?.baris.find((b) => b.label === r.label);
                 return (
-                  <td key={d} className={`${TD} text-right tabular-nums whitespace-nowrap`}>
+                  <td key={d} className={`${TD} text-right tabular-nums`}>
                     {x && x.jumlah ? (
                       <>
                         {x.jumlah} <span className="text-paper-muted">({desimal(x.persen)}%)</span>
@@ -124,16 +124,16 @@ function SebaranPerDesa({ baris, opsi }: { baris: BarisRespons[]; opsi?: OpsiAna
       {skala.length > 0 && (
         <div className="break-inside-avoid">
           <p className="mb-[1mm] text-[9pt] font-semibold">Penilaian (rata-rata 1–5) per desa</p>
-          <table className="w-full table-fixed border-collapse text-[7.5pt]">
+          <table className="w-full table-fixed border-collapse text-[7pt]">
             <thead>
               <tr>
-                <th className={`${TH} w-[75mm]`}>Aspek</th>
+                <th className={`${TH} w-[58mm]`}>Aspek</th>
                 {desa.map((d) => (
-                  <th key={d} className={`${TH} text-right`}>
-                    {d}
+                  <th key={d} className={`${TH} text-right [overflow-wrap:anywhere]`}>
+                    {d.replace(/\//g, "/\u200b")}
                   </th>
                 ))}
-                <th className={`${TH} text-right`}>Semua desa</th>
+                <th className={`${TH} text-right [overflow-wrap:anywhere]`}>Semua desa</th>
               </tr>
             </thead>
             <tbody>
