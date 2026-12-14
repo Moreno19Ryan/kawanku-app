@@ -1,28 +1,23 @@
 /**
  * Pendeteksi isian ganda kuesioner (murni, tanpa I/O).
  *
- * Masalahnya: satu orang bisa mengisi dua kali dengan nama berbeda (nama
- * panggilan, salah ketik, nama lengkap vs singkat). Kunci "nama + desa +
- * kelompok sama persis" tidak menangkapnya. Pendekatan di sini mengikuti
- * "record linkage" sederhana (gaya Fellegi–Sunter, tanpa pembelajaran mesin):
+ * Satu orang bisa mengisi lebih dari sekali, kadang dengan nama berbeda
+ * (nama panggilan, salah ketik, nama lengkap vs singkat). Sejak 14 Des 2026
+ * (Reno) yang dibaca hanya penanda identitas: nama, desa, kelompok,
+ * perangkat, dan nomor HP. Kemiripan jawaban kuesioner tidak dipakai lagi,
+ * karena jawaban yang "kebetulan" sama bukan bukti orang yang sama.
  *
- * 1. Blocking: hanya respons dengan desa + kelompok sama (dan jenis kelamin
- *    sama) yang dibandingkan. Dengan begitu kerja tetap mendekati O(n), karena
- *    perbandingan berpasangan hanya terjadi di dalam satu kelompok, bukan
- *    antar semua respons. Ribuan respons tetap ringan.
- * 2. Skor bukti per pasangan: kemiripan nama (token, singkatan/terkandung,
- *    Jaro–Winkler), nomor WhatsApp sama, perangkat/browser sama, kemiripan
- *    jawaban (pilihan tunggal, skala, matriks, Jaccard pilihan ganda), dan
- *    jarak waktu pengisian. Bukti yang bertentangan (usia beda, WhatsApp beda)
- *    mengurangi skor.
+ * 1. Pasangan hanya dibandingkan bila sekelompok atau nomor HP-nya sama.
+ * 2. Setiap aturan memberi poin (lihat `POIN`); nama mendukung pembanding
+ *    token, singkatan/terkandung, nama panggilan, dan Jaro–Winkler.
  * 3. Pasangan di atas ambang dikumpulkan menjadi gugus dengan union-find
  *    (A~B dan B~C → satu gugus A, B, C).
  *
- * Setiap pasangan membawa alasan yang bisa dibaca admin, supaya keputusan
- * menggabungkan tetap di tangan manusia.
+ * Setiap pasangan membawa alasan yang bisa dibaca, supaya keputusan
+ * menggabungkan tetap di tangan pengembang.
  */
 import { namaDesa, namaKelompok, type BarisRespons } from "./rekap";
-import { BERSEDIA_TERLIBAT, type Jawaban } from "./usia-mandiri";
+import { BERSEDIA_TERLIBAT, semuaPertanyaan, type Jawaban } from "./usia-mandiri";
 
 // ---------------------------------------------------------------------
 // Pembanding teks
@@ -92,14 +87,20 @@ const tokenNama = (rapi: string) => rapi.split(" ").filter((t) => t.length > 1 &
 function miripNamaRapi(a: string, b: string, ta: string[], tb: string[]): MiripNama {
   if (!a || !b) return { skor: 0, jenis: "beda" };
   if (a === b) return { skor: 1, jenis: "sama" };
-  const utuh = jaroWinkler(a, b);
+  // Dibandingkan tanpa "Muhammad" (dan variannya): awalan yang sama itu
+  // membuat "Muhammad Hasbi" dan "Muhammad Bhustan" terlihat mirip.
+  const ka = ta.join(" ");
+  const kb = tb.join(" ");
+  if (ka && ka === kb) return { skor: 0.97, jenis: "mirip" };
+  const utuh = ka && kb ? jaroWinkler(ka, kb) : jaroWinkler(a, b);
   // Rata-rata pencocokan terbaik per kata (simetris).
   const terbaik = (dari: string[], ke: string[]) => (dari.length ? dari.reduce((s, t) => s + Math.max(0, ...ke.map((u) => jaroWinkler(t, u))), 0) / dari.length : 0);
   const perKata = (terbaik(ta, tb) + terbaik(tb, ta)) / 2;
   const [pendek, panjang] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
   const terkandung =
     pendek.length > 0 && pendek.join("").length >= 3 && pendek.every((t) => panjang.some((u) => u === t || (t.length >= 4 && jaroWinkler(t, u) >= 0.93)));
-  const skor = Math.max(utuh, perKata);
+  // Nama banyak kata dinilai per kata: Jaro–Winkler utuh terlalu memihak awalan yang sama ("Maulana …").
+  const skor = ta.length > 1 || tb.length > 1 ? perKata : Math.max(utuh, perKata);
   if (skor >= 0.93) return { skor, jenis: "mirip" };
   if (terkandung) return { skor: Math.max(skor, 0.85), jenis: "terkandung" };
   if (skor >= 0.85) return { skor, jenis: "mirip" };
@@ -126,82 +127,7 @@ export function panggilanDari(t: string, u: string): boolean {
 }
 
 // ---------------------------------------------------------------------
-// Pembanding jawaban
-// ---------------------------------------------------------------------
-
-/** Pertanyaan pilihan tunggal yang dibandingkan (usia diperlakukan khusus). */
-const TUNGGAL = [
-  "kegiatan",
-  "frekuensi_hadir",
-  "teman_sebaya",
-  "kendaraan",
-  "status_muballigh",
-  "pernah_tugas",
-  "status_sarjana",
-  "dukungan_orang_tua",
-  "shalat_tepat_waktu",
-  "waktu_hp",
-  "target_menikah",
-  "kenyamanan_unik_pnkb",
-  "kesediaan_terlibat",
-] as const;
-/** Pertanyaan pilihan ganda: dibandingkan dengan indeks Jaccard. */
-const GANDA = [
-  "kendala_hadir",
-  "waktu_memungkinkan",
-  "format_diminati",
-  "tantangan_pelajar",
-  "dukungan_pelajar",
-  "kendala_asrama",
-  "tantangan_menikah",
-  "dukungan_dibutuhkan",
-] as const;
-
-const himpunan = (v: unknown) => new Set((Array.isArray(v) ? v : v == null ? [] : [v]).map(teks).filter(Boolean));
-
-export function jaccard(a: Set<string>, b: Set<string>): number | null {
-  if (!a.size && !b.size) return null;
-  let iris = 0;
-  for (const x of a) if (b.has(x)) iris++;
-  return iris / (a.size + b.size - iris);
-}
-
-/**
- * Kemiripan jawaban 0..1 (rata-rata bagian yang sama-sama diisi). Pilihan
- * tunggal: sama = 1. Skala 1–5: 1 − selisih/4. Matriks: rata-rata baris.
- * Pilihan ganda: Jaccard.
- */
-export function miripJawaban(a: Jawaban, b: Jawaban): { skor: number; n: number } {
-  let jumlah = 0;
-  let n = 0;
-  const tambah = (s: number | null) => {
-    if (s == null) return;
-    jumlah += s;
-    n++;
-  };
-  for (const k of TUNGGAL) {
-    const x = teks(a[k]);
-    const y = teks(b[k]);
-    if (x && y) tambah(x === y ? 1 : 0);
-  }
-  for (const k of GANDA) tambah(jaccard(himpunan(a[k]), himpunan(b[k])));
-  const ka = Number(a.kesiapan_diri);
-  const kb = Number(b.kesiapan_diri);
-  if (ka && kb) tambah(1 - Math.abs(ka - kb) / 4);
-  const ma = (a.penilaian_pengajian ?? {}) as Record<string, unknown>;
-  const mb = (b.penilaian_pengajian ?? {}) as Record<string, unknown>;
-  const selisih: number[] = [];
-  for (const r of Object.keys(ma)) {
-    const x = Number(ma[r]);
-    const y = Number(mb[r]);
-    if (x && y) selisih.push(1 - Math.abs(x - y) / 4);
-  }
-  if (selisih.length) tambah(selisih.reduce((s, v) => s + v, 0) / selisih.length);
-  return { skor: n ? jumlah / n : 0, n };
-}
-
-// ---------------------------------------------------------------------
-// Skor pasangan & gugus
+// Aturan identitas
 // ---------------------------------------------------------------------
 
 export type TingkatGanda = "sangat mungkin" | "mungkin";
@@ -222,225 +148,111 @@ export type GugusGanda = {
 };
 
 /**
- * Ambang skor dalam "bit bukti" (log2 rasio peluang). Dikalibrasi 7 Des 2026
- * dengan 166 respons nyata: dari 226 pasangan sekelompok, bobot jawaban
- * median −20 dan hanya 3 pasangan di atas 8 (kandidat ganda sungguhan);
- * simulasi isian ulang orang yang sama (sebagian jawaban berubah) median 17.
- * Dengan nama berbeda (−2), ambang 6 menangkap ±91% isian ulang simulasi.
- */
-export const AMBANG_MUNGKIN = 6;
-export const AMBANG_SANGAT = 14;
-
-/** Kunci blocking: desa + kelompok + jenis kelamin. */
-function kunciBlok(a: Jawaban): string {
-  const r = (v: string) => v.toLowerCase().replace(/\s+/g, " ").trim();
-  return [r(namaDesa(a)), r(namaKelompok(a)), r(teks(a.jenis_kelamin))].join("|");
-}
-
-/**
- * Model bobot dari sebaran jawaban seluruh respons: dasar bobot kelangkaan.
- * Sama-sama memilih jawaban yang jarang dipilih orang lain adalah bukti kuat;
- * sama-sama memilih jawaban yang dipilih hampir semua orang hampir tidak
- * berarti. Semua bobot dihitung sekali (O(n)), lalu tiap pasangan hanya
- * menjumlahkan angka yang sudah jadi.
+ * Poin per aturan (Reno, 14 Des 2026). Hanya lima penanda identitas yang
+ * dibaca: nama, desa, kelompok, perangkat, dan nomor HP. Jawaban kuesioner
+ * TIDAK dipakai: dua orang berbeda bisa saja menjawab sama, dan orang yang
+ * sama bisa mengubah jawabannya.
  *
- * Fellegi–Sunter: bobot = log2(peluang sama bila orang yang sama ÷ peluang
- * sama secara kebetulan). Peluang konsisten orang yang sama sengaja tidak 1,
- * karena orang yang mengisi ulang sering mengubah sebagian jawaban.
+ *   nama sama persis +4 · sangat mirip/terkandung +3 · panggilan +2 · beda −3
+ *   desa & kelompok sama +2 · berbeda −2
+ *   perangkat & browser sama +2
+ *   nomor HP sama +5 · berbeda (keduanya terisi) −4
+ *
+ * Contoh: nama sama + sekelompok = 6 (mungkin); ditambah perangkat sama = 8
+ * (sangat mungkin). Nama sama + sekelompok tetapi nomor HP berbeda = 2
+ * (dianggap dua orang yang namanya sama).
  */
-export type ModelBobot = {
-  tunggalSama: Map<string, Map<string, number>>;
-  tunggalBeda: Map<string, number>;
-  gandaSama: Map<string, Map<string, number>>;
-  gandaBeda: Map<string, Map<string, number>>;
-  skalaSama: Map<string, Map<number, number>>;
-  skalaJauh: Map<string, number>;
-};
+export const POIN = {
+  namaSama: 4,
+  namaMirip: 3,
+  namaPanggilan: 2,
+  namaBeda: -3,
+  wilayahSama: 2,
+  wilayahBeda: -2,
+  perangkatSama: 2,
+  hpSama: 5,
+  hpBeda: -4,
+} as const;
+export const AMBANG_MUNGKIN = 5;
+export const AMBANG_SANGAT = 8;
 
-const BIDANG_TUNGGAL = ["usia", ...TUNGGAL];
-
-function bidangSkala(a: Jawaban): Map<string, number> {
-  const hasil = new Map<string, number>();
-  const k = Number(a.kesiapan_diri);
-  if (k) hasil.set("kesiapan_diri", k);
-  const m = (a.penilaian_pengajian ?? {}) as Record<string, unknown>;
-  for (const [r, v] of Object.entries(m)) if (Number(v)) hasil.set(`penilaian:${r}`, Number(v));
-  return hasil;
-}
-
-const batasi = (p: number) => Math.min(0.98, Math.max(0.02, p));
-const log2 = Math.log2;
-
-function proporsi<K>(m: Map<K, number>): Map<K, number> {
-  const total = [...m.values()].reduce((x, y) => x + y, 0) || 1;
-  return new Map([...m].map(([k, c]) => [k, c / total]));
-}
-
-export function modelBobot(baris: readonly BarisRespons[]): ModelBobot {
-  const hitT = new Map<string, Map<string, number>>();
-  const hitG = new Map<string, Map<string, number>>();
-  const hitS = new Map<string, Map<number, number>>();
-  const naik = <K,>(peta: Map<string, Map<K, number>>, bidang: string, nilai: K) => {
-    const m = peta.get(bidang) ?? new Map<K, number>();
-    m.set(nilai, (m.get(nilai) ?? 0) + 1);
-    peta.set(bidang, m);
-  };
-  for (const { answers: a } of baris) {
-    for (const k of BIDANG_TUNGGAL) if (teks(a[k])) naik(hitT, k, teks(a[k]));
-    for (const k of GANDA) for (const o of himpunan(a[k])) naik(hitG, k, o);
-    for (const [k, v] of bidangSkala(a)) naik(hitS, k, v);
-  }
-  const model: ModelBobot = { tunggalSama: new Map(), tunggalBeda: new Map(), gandaSama: new Map(), gandaBeda: new Map(), skalaSama: new Map(), skalaJauh: new Map() };
-  for (const [k, hit] of hitT) {
-    const f = proporsi(hit);
-    const m = k === "usia" ? 0.95 : 0.8;
-    model.tunggalSama.set(k, new Map([...f].map(([v, p]) => [v, log2(m / batasi(p))])));
-    model.tunggalBeda.set(k, log2((1 - m) / batasi(1 - [...f.values()].reduce((t, p) => t + p * p, 0))));
-  }
-  const n = Math.max(1, baris.length);
-  for (const [k, hit] of hitG) {
-    const sama = new Map<string, number>();
-    const beda = new Map<string, number>();
-    for (const [o, c] of hit) {
-      const p = batasi(c / n);
-      sama.set(o, log2(0.85 / p));
-      beda.set(o, log2(0.15 / batasi(2 * p * (1 - p))));
-    }
-    model.gandaSama.set(k, sama);
-    model.gandaBeda.set(k, beda);
-  }
-  for (const [k, hit] of hitS) {
-    const f = [...proporsi(hit)];
-    model.skalaSama.set(k, new Map(f.map(([v, p]) => [v, log2(0.6 / batasi(p))])));
-    let jauh = 0;
-    for (const [v, p] of f) for (const [u, q] of f) if (Math.abs(u - v) >= 2) jauh += p * q;
-    model.skalaJauh.set(k, log2(0.08 / batasi(jauh)));
-  }
-  return model;
-}
-
-/** Fitur satu respons yang sudah dirapikan (dihitung sekali). */
+/** Penanda identitas satu respons yang sudah dirapikan (dihitung sekali). */
 type Fitur = {
   baris: BarisRespons;
   nama: string;
   token: string[];
-  wa: string;
-  tunggal: Map<string, string>;
-  ganda: Map<string, Set<string>>;
-  skala: Map<string, number>;
+  wilayah: string;
+  hp: string;
+  perangkat: string;
 };
 
+/** Nomor HP dirapikan ke bentuk 8xxxxxxxxx (tanpa 0/62/+62 di depan). */
+export function rapikanHp(v: unknown): string {
+  const d = teks(v).replace(/\D/g, "");
+  const inti = d.startsWith("62") ? d.slice(2) : d.startsWith("0") ? d.slice(1) : d;
+  return inti.length >= 8 ? inti : "";
+}
+
+function kunciWilayah(a: Jawaban): string {
+  const r = (v: string) => v.toLowerCase().replace(/\s+/g, " ").trim();
+  return `${r(namaDesa(a))}|${r(namaKelompok(a))}`;
+}
+
 function siapkanFitur(b: BarisRespons): Fitur {
-  const a = b.answers;
-  const nama = rapikanNama(a.nama);
-  const tunggal = new Map<string, string>();
-  for (const k of BIDANG_TUNGGAL) if (teks(a[k])) tunggal.set(k, teks(a[k]));
-  return {
-    baris: b,
-    nama,
-    token: tokenNama(nama),
-    wa: teks(a.whatsapp),
-    tunggal,
-    ganda: new Map(GANDA.map((k) => [k, himpunan(a[k])])),
-    skala: bidangSkala(a),
-  };
+  const nama = rapikanNama(b.answers.nama);
+  return { baris: b, nama, token: tokenNama(nama), wilayah: kunciWilayah(b.answers), hp: rapikanHp(b.answers.whatsapp), perangkat: b.user_agent_hash ?? "" };
 }
 
-function bobotFitur(x: Fitur, y: Fitur, m: ModelBobot): number {
-  let w = 0;
-  for (const [k, v] of x.tunggal) {
-    const u = y.tunggal.get(k);
-    if (u == null) continue;
-    w += v === u ? (m.tunggalSama.get(k)?.get(v) ?? 0) : (m.tunggalBeda.get(k) ?? 0);
-  }
-  for (const k of GANDA) {
-    const ha = x.ganda.get(k)!;
-    const hb = y.ganda.get(k)!;
-    const sama = m.gandaSama.get(k);
-    const beda = m.gandaBeda.get(k);
-    if (!sama || !beda) continue;
-    // Pertanyaan yang tidak dijawab salah satu (jenjang/versi berbeda) bukan bukti beda orang.
-    if (!ha.size || !hb.size) continue;
-    // Sama-sama tidak memilih: bukti lemah, diabaikan supaya opsi yang banyak tidak menggelembungkan skor.
-    for (const o of ha) w += hb.has(o) ? (sama.get(o) ?? 0) : (beda.get(o) ?? 0);
-    for (const o of hb) if (!ha.has(o)) w += beda.get(o) ?? 0;
-  }
-  for (const [k, v] of x.skala) {
-    const u = y.skala.get(k);
-    if (u == null) continue;
-    const d = Math.abs(v - u);
-    if (d === 0) w += m.skalaSama.get(k)?.get(v) ?? 0;
-    else if (d >= 2) w += m.skalaJauh.get(k) ?? 0;
-  }
-  return w;
-}
-
-/** Bobot bukti dari jawaban saja (untuk kalibrasi & uji). */
-export function bobotJawaban(a: Jawaban, b: Jawaban, m: ModelBobot): number {
-  const dummy = (answers: Jawaban): BarisRespons => ({ id: "", answers, created_at: "", user_agent_hash: null });
-  return bobotFitur(siapkanFitur(dummy(a)), siapkanFitur(dummy(b)), m);
-}
-
-/** Bonus terbesar di luar jawaban: nama sama (8) + WhatsApp sama (12) + perangkat sama (2). */
-const BONUS_MAKS = 22;
-
-/** Skor bukti (bit); alasan hanya disusun bila diminta (pasangan yang lolos ambang). */
-function skorFitur(x: Fitur, y: Fitur, m: ModelBobot, susunAlasan: boolean): { skor: number; alasan: string[] } {
-  const bobot = bobotFitur(x, y, m);
-  // Jalan pintas: bila bonus terbesar dari nama + WhatsApp + perangkat pun tidak cukup, lewati.
-  if (!susunAlasan && bobot + BONUS_MAKS < AMBANG_MUNGKIN) return { skor: bobot, alasan: [] };
+function skorFitur(x: Fitur, y: Fitur): { skor: number; alasan: string[] } {
   let skor = 0;
   const alasan: string[] = [];
-  const catat = (t: string) => susunAlasan && alasan.push(t);
 
   const nama = miripNamaRapi(x.nama, y.nama, x.token, y.token);
   if (nama.jenis === "sama") {
-    skor += 8;
-    catat("nama sama");
+    skor += POIN.namaSama;
+    alasan.push("nama sama");
   } else if (nama.jenis === "mirip") {
-    skor += nama.skor >= 0.96 ? 6 : 4;
-    catat("nama sangat mirip (kemungkinan salah ketik)");
+    skor += POIN.namaMirip;
+    alasan.push("nama sangat mirip (kemungkinan salah ketik)");
   } else if (nama.jenis === "terkandung") {
-    skor += 5;
-    catat("nama yang satu terkandung di nama yang lain (nama pendek)");
+    skor += POIN.namaMirip;
+    alasan.push("nama yang satu terkandung di nama yang lain");
   } else if (nama.jenis === "panggilan") {
-    skor += 3;
-    catat("kemungkinan nama panggilan");
-  } else if (nama.skor < 0.6 && x.nama && y.nama) {
-    // Hukuman kecil saja: orang yang sama bisa memakai nama panggilan.
-    skor -= 2;
-    catat("nama berbeda");
+    skor += POIN.namaPanggilan;
+    alasan.push("kemungkinan nama panggilan");
+  } else if (x.nama && y.nama) {
+    skor += POIN.namaBeda;
+    alasan.push("nama berbeda");
   }
 
-  if (x.wa && y.wa) {
-    if (x.wa === y.wa) {
-      skor += 12;
-      catat("nomor WhatsApp sama");
+  if (x.wilayah === y.wilayah) {
+    skor += POIN.wilayahSama;
+    alasan.push("desa & kelompok sama");
+  } else {
+    skor += POIN.wilayahBeda;
+    alasan.push("desa/kelompok berbeda");
+  }
+
+  if (x.perangkat && x.perangkat === y.perangkat) {
+    skor += POIN.perangkatSama;
+    alasan.push("perangkat & browser sama");
+  }
+
+  if (x.hp && y.hp) {
+    if (x.hp === y.hp) {
+      skor += POIN.hpSama;
+      alasan.push("nomor HP sama");
     } else {
-      skor -= 6;
-      catat("nomor WhatsApp berbeda");
+      skor += POIN.hpBeda;
+      alasan.push("nomor HP berbeda");
     }
   }
-
-  if (x.baris.user_agent_hash && x.baris.user_agent_hash === y.baris.user_agent_hash) {
-    skor += 2;
-    catat("jenis perangkat & browser sama");
-  }
-
-  skor += bobot;
-  if (susunAlasan) {
-    const persen = Math.round(miripJawaban(x.baris.answers, y.baris.answers).skor * 100);
-    if (bobot > 0) catat(`jawaban ${persen}% sama${bobot >= 12 ? ", termasuk pilihan yang jarang" : ""}`);
-    const ua = x.tunggal.get("usia");
-    const ub = y.tunggal.get("usia");
-    if (ua && ub && ua !== ub) catat("rentang usia berbeda");
-  }
-  return { skor: Math.round(skor * 10) / 10, alasan };
+  return { skor, alasan };
 }
 
-/** Skor bukti (bit) untuk satu pasangan; `model` dari `modelBobot(semua)`. */
-export function nilaiPasangan(x: BarisRespons, y: BarisRespons, model: ModelBobot): { skor: number; alasan: string[] } {
-  return skorFitur(siapkanFitur(x), siapkanFitur(y), model, true);
+/** Skor & alasan untuk satu pasangan respons. */
+export function nilaiPasangan(x: BarisRespons, y: BarisRespons): { skor: number; alasan: string[] } {
+  return skorFitur(siapkanFitur(x), siapkanFitur(y));
 }
 
 /** Union-find sederhana (dengan pemadatan jalur). */
@@ -461,44 +273,33 @@ function buatUnionFind(ids: string[]) {
 }
 
 /**
- * Cari gugus kemungkinan isian ganda. Pasangan dibandingkan hanya di dalam
- * blok desa + kelompok + jenis kelamin. Blok yang sangat besar (> `maksBlok`)
- * dibandingkan per sub-blok huruf awal nama supaya tetap ringan.
+ * Cari gugus kemungkinan isian ganda. Supaya ringan, pasangan hanya
+ * dibandingkan bila sekelompok (desa + kelompok sama) atau nomor HP-nya
+ * sama (mis. salah memilih desa); tidak semua respons saling dibandingkan.
  */
-export function cariGanda(baris: readonly BarisRespons[], { maksBlok = 150 }: { maksBlok?: number } = {}): GugusGanda[] {
-  const model = modelBobot(baris);
+export function cariGanda(baris: readonly BarisRespons[]): GugusGanda[] {
+  const fitur = baris.map(siapkanFitur);
   const blok = new Map<string, Fitur[]>();
-  for (const b of baris) {
-    const k = kunciBlok(b.answers);
-    const f = siapkanFitur(b);
-    const isi = blok.get(k);
-    if (isi) isi.push(f);
-    else blok.set(k, [f]);
+  const masuk = (k: string, f: Fitur) => blok.set(k, [...(blok.get(k) ?? []), f]);
+  for (const f of fitur) {
+    masuk(`w:${f.wilayah}`, f);
+    if (f.hp) masuk(`hp:${f.hp}`, f);
   }
 
+  const sudah = new Set<string>();
   const pasangan: PasanganGanda[] = [];
-  const bandingkan = (isi: Fitur[]) => {
+  for (const isi of blok.values()) {
     for (let i = 0; i < isi.length; i++) {
       for (let j = i + 1; j < isi.length; j++) {
-        if (skorFitur(isi[i], isi[j], model, false).skor < AMBANG_MUNGKIN) continue;
-        const { skor, alasan } = skorFitur(isi[i], isi[j], model, true);
-        pasangan.push({ a: isi[i].baris.id, b: isi[j].baris.id, skor, tingkat: skor >= AMBANG_SANGAT ? "sangat mungkin" : "mungkin", alasan });
+        const [x, y] = [isi[i], isi[j]];
+        const kunci = x.baris.id < y.baris.id ? `${x.baris.id}|${y.baris.id}` : `${y.baris.id}|${x.baris.id}`;
+        if (sudah.has(kunci)) continue;
+        sudah.add(kunci);
+        const { skor, alasan } = skorFitur(x, y);
+        if (skor < AMBANG_MUNGKIN) continue;
+        pasangan.push({ a: x.baris.id, b: y.baris.id, skor, tingkat: skor >= AMBANG_SANGAT ? "sangat mungkin" : "mungkin", alasan });
       }
     }
-  };
-  for (const isi of blok.values()) {
-    if (isi.length < 2) continue;
-    if (isi.length <= maksBlok) {
-      bandingkan(isi);
-      continue;
-    }
-    // Blok raksasa: pecah per rentang usia (usia jarang berubah antar isian orang yang sama).
-    const sub = new Map<string, Fitur[]>();
-    for (const f of isi) {
-      const h = f.tunggal.get("usia") ?? "";
-      sub.set(h, [...(sub.get(h) ?? []), f]);
-    }
-    for (const s of sub.values()) bandingkan(s);
   }
 
   const uf = buatUnionFind(pasangan.flatMap((p) => [p.a, p.b]));
@@ -535,25 +336,77 @@ export function kunciBerbeda(a: Jawaban, b: Jawaban): string[] {
   return [...kunci].filter((k) => k !== "versi" && !kosong(a[k]) && !kosong(b[k]) && JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort();
 }
 
-/**
- * Gabungkan jawaban: bawaannya jawaban `utama` (biasanya isian terbaru),
- * bagian yang kosong diisi dari `lain`, nama memakai yang lebih lengkap.
- * `pilihan[k] = "lain"` memakai jawaban `lain` untuk pertanyaan k;
- * `"keduanya"` (khusus pilihan ganda) = gabungan pilihan dari kedua isian.
- */
-export type SumberJawaban = "utama" | "lain" | "keduanya";
+/** Cara setiap jawaban yang berbeda disatukan (untuk ditampilkan sebelum menggabungkan). */
+export type CaraGabung = "terbaru" | "keduanya" | "lebih lengkap";
 
-export function gabungJawaban(utama: Jawaban, lain: Jawaban, pilihan: Record<string, SumberJawaban> = {}): Jawaban {
-  const hasil: Jawaban = { ...utama };
-  for (const [k, v] of Object.entries(lain)) {
-    if (kosong(hasil[k]) && !kosong(v)) hasil[k] = v;
-  }
-  if (!pilihan.nama && rapikanNama(lain.nama).length > rapikanNama(utama.nama).length) hasil.nama = lain.nama;
-  for (const [k, sumber] of Object.entries(pilihan)) {
-    if (sumber === "lain" && k in lain) hasil[k] = lain[k];
-    if (sumber === "utama" && k in utama) hasil[k] = utama[k];
-    if (sumber === "keduanya" && Array.isArray(utama[k]) && Array.isArray(lain[k])) {
-      hasil[k] = [...new Set([...(utama[k] as unknown[]), ...(lain[k] as unknown[])])];
+const PEMISAH_TEKS = " | ";
+
+/** Pertanyaan teks bebas yang isinya disimpan keduanya (bukan data tunggal seperti gelar/jurusan). */
+function teksDisimpanKeduanya(k: string): boolean {
+  if (k.endsWith("_lainnya")) return true;
+  const p = semuaPertanyaan().find((q) => q.key === k);
+  return p?.jenis === "teks" && p.max >= 200;
+}
+
+function pertanyaanBanyak(k: string) {
+  const p = semuaPertanyaan().find((q) => q.key === k);
+  return p?.jenis === "banyak" ? p : null;
+}
+
+/** Cara kunci `k` disatukan bila isinya berbeda. */
+export function caraGabung(k: string, a: Jawaban, b: Jawaban): CaraGabung {
+  if (k === "nama") return "lebih lengkap";
+  if (Array.isArray(a[k]) && Array.isArray(b[k])) return "keduanya";
+  if (typeof a[k] === "string" && typeof b[k] === "string" && teksDisimpanKeduanya(k)) return "keduanya";
+  return "terbaru";
+}
+
+/**
+ * Gabungkan seluruh isian orang yang sama tanpa membuang isinya (Reno,
+ * 14 Des 2026). `isian` diurutkan dari yang terlama; isian terbaru menjadi
+ * dasar.
+ *   - Bagian yang kosong di isian terbaru diisi dari isian lain.
+ *   - Pilihan ganda: semua pilihan dari semua isian (opsi eksklusif seperti
+ *     "Tidak ada" dibuang bila ada pilihan lain).
+ *   - Teks bebas (masukan, keahlian, isian "lainnya"): semua isi disimpan,
+ *     dipisah " | ".
+ *   - Pilihan tunggal, skala, matriks, gelar, jurusan: isian terbaru yang
+ *     dihitung.
+ *   - Nama: yang paling lengkap.
+ * Isian aslinya tetap tersimpan utuh di database (arsip), jadi tidak ada
+ * jawaban yang hilang.
+ */
+export function gabungJawaban(isian: readonly Jawaban[]): Jawaban {
+  if (!isian.length) return {};
+  const terbaru = isian[isian.length - 1];
+  const hasil: Jawaban = { ...terbaru };
+  for (const lain of isian.slice(0, -1).reverse()) {
+    for (const [k, v] of Object.entries(lain)) {
+      if (kosong(v)) continue;
+      const kini = hasil[k];
+      if (kosong(kini)) {
+        hasil[k] = v;
+        continue;
+      }
+      if (k === "nama") {
+        if (rapikanNama(v).length > rapikanNama(kini).length) hasil.nama = v;
+        continue;
+      }
+      if (k === "penilaian_pengajian" && typeof kini === "object" && typeof v === "object" && !Array.isArray(v)) {
+        hasil[k] = { ...(v as object), ...(kini as object) };
+        continue;
+      }
+      const cara = caraGabung(k, hasil, lain);
+      if (cara !== "keduanya") continue;
+      if (Array.isArray(kini) && Array.isArray(v)) {
+        let semua = [...new Set([...(v as unknown[]), ...(kini as unknown[])])];
+        const eksklusif = pertanyaanBanyak(k)?.eksklusif;
+        if (eksklusif && semua.length > 1) semua = semua.filter((o) => o !== eksklusif);
+        hasil[k] = semua;
+      } else if (typeof kini === "string" && typeof v === "string") {
+        const bagian = [...v.split(PEMISAH_TEKS), ...kini.split(PEMISAH_TEKS)].map((t) => t.trim()).filter(Boolean);
+        hasil[k] = [...new Map(bagian.map((t) => [t.toLowerCase(), t])).values()].join(PEMISAH_TEKS);
+      }
     }
   }
   // Nomor WhatsApp hanya disimpan bila bersedia terlibat (sama dengan validasi isian).

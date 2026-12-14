@@ -3,6 +3,7 @@ import { CatatanAsisten } from "@/components/asisten/catatan-asisten";
 import { TombolCetak } from "@/components/absensi/tombol-cetak";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
 import { LATAR_NADA, nadaSkala, Ubin, type Nada } from "@/components/dokumen/warna";
+import { LaporanDaerahRinci } from "@/components/kuesioner/laporan-daerah-rinci";
 import { LogoKuesioner } from "@/components/kuesioner/logo-kuesioner";
 import { adaKataKasar, sensorKataKasar } from "@/lib/teks/kata-kasar";
 import { analisisKuesioner, menyangkutPengurus, penyamarNama, type OpsiAnalisis, type TabelPertanyaan } from "@/lib/kuesioner/analisis";
@@ -112,7 +113,10 @@ export function LaporanKuesionerLengkap({
   baris: BarisRespons[];
   cakupan: string;
   opsi?: OpsiAnalisis;
-  /** Laporan tingkat daerah: masukan tentang pengurus bertanda desa. */
+  /**
+   * Laporan tingkat daerah: masukan tentang pengurus bertanda desa, plus
+   * sebaran jawaban per desa & jawaban per responden (`LaporanDaerahRinci`).
+   */
   tingkatDaerah?: boolean;
 }) {
   const a = analisisKuesioner(baris, opsi);
@@ -173,7 +177,7 @@ export function LaporanKuesionerLengkap({
           <Lock className="mt-px size-3.5 shrink-0" aria-hidden />
           <span>
             <b>RAHASIA.</b> Memuat nama responden, nomor WhatsApp yang bersedia terlibat, dan jawaban terbuka beserta
-            namanya. Hanya untuk bahan evaluasi pengurus yang berwenang; mohon tidak disebarkan, ditampilkan di layar,
+            namanya{tingkatDaerah ? ", serta jawaban lengkap setiap responden" : ""}. Hanya untuk bahan evaluasi pengurus yang berwenang; mohon tidak disebarkan, ditampilkan di layar,
             atau dipakai untuk membandingkan perorangan.
           </span>
         </p>
@@ -391,6 +395,19 @@ export function LaporanKuesionerLengkap({
               </tbody>
             </table>
           </section>
+        )}
+
+        {tingkatDaerah && (
+          <LaporanDaerahRinci
+            baris={baris}
+            opsi={opsi}
+            samar={samar}
+            mulai={(() => {
+              const m = no();
+              no();
+              return m;
+            })()}
+          />
         )}
 
         <footer className="mt-[8mm] grid grid-cols-[1fr_auto] items-end gap-[6mm] rounded-[2.5mm] bg-paper-aksen-soft px-[5mm] py-[3.5mm] break-inside-avoid">

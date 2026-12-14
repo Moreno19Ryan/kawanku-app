@@ -216,13 +216,25 @@ reset role;
 select uji.cek('Gabung: jawaban yang disimpan berisi hasil gabungan',
   (select answers->>'nama' = 'Muhammad Maxal' and answers->>'kegiatan' = 'Kuliah' from public.event_responses
    where id = '00000000-0000-0000-0000-00000000e102'));
-select uji.cek('Gabung: jawaban ganda terhapus',
-  not exists (select 1 from public.event_responses where id = '00000000-0000-0000-0000-00000000e101'));
+select uji.cek('Gabung: jawaban asli isian terbaru tersimpan di answers_asli',
+  (select answers_asli->>'nama' = 'Muhammad Maxal' and not answers_asli ? 'kegiatan' from public.event_responses
+   where id = '00000000-0000-0000-0000-00000000e102'));
+select uji.cek('Gabung: isian lama TIDAK dihapus, utuh, dan ditandai arsip',
+  (select answers->>'nama' = 'Maxal' and digabung_ke = '00000000-0000-0000-0000-00000000e102' from public.event_responses
+   where id = '00000000-0000-0000-0000-00000000e101'));
+set local role authenticated;
+select uji.sebagai('00000000-0000-0000-0000-0000000000a5');
+select uji.coba('Pengembang: isian yang sudah diarsipkan tidak bisa digabung lagi',
+  $q$ select public.gabung_respons_event('00000000-0000-0000-0000-00000000e102',
+      '00000000-0000-0000-0000-00000000e101', '{"nama":"X"}') $q$, false);
+reset role;
 select uji.cek('Gabung: ubah tercatat di jejak aktivitas',
   exists (select 1 from public.jejak_aktivitas
           where tabel = 'event_responses' and aksi = 'update'
             and baris_id = '00000000-0000-0000-0000-00000000e102'));
 delete from public.event_responses where id in ('00000000-0000-0000-0000-00000000e102', '00000000-0000-0000-0000-00000000e103');
+select uji.cek('Gabung: menghapus isian gabungan ikut menghapus arsipnya',
+  not exists (select 1 from public.event_responses where id = '00000000-0000-0000-0000-00000000e101'));
 
 -- Perapian nama (migrasi 20261207100000_rapikan_nama_kuesioner).
 select uji.cek('Rapikan nama: kapital tiap kata, sisanya kecil',

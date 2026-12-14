@@ -15,8 +15,8 @@ import { FormOtomatis } from "@/components/ui/form-otomatis";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { Memuat } from "@/components/ui/memuat";
 import { wajibIzin } from "@/lib/auth/admin";
-import { getRekapEvent } from "@/lib/kuesioner/dev";
-import { cariGanda, idGanda, kunciBerbeda, type GugusGanda } from "@/lib/kuesioner/ganda";
+import { getRekapEvent, type BarisArsip } from "@/lib/kuesioner/dev";
+import { cariGanda, caraGabung, gabungJawaban, idGanda, kunciBerbeda, type GugusGanda } from "@/lib/kuesioner/ganda";
 import {
   KUNCI_FILTER,
   daftarTeksBebas,
@@ -32,7 +32,7 @@ import {
   type HitungOpsi,
   type HitungSkala,
 } from "@/lib/kuesioner/rekap";
-import { LANGKAH, SLUG_USIA_MANDIRI, semuaPertanyaan, type Pertanyaan } from "@/lib/kuesioner/usia-mandiri";
+import { LANGKAH, SLUG_USIA_MANDIRI, semuaPertanyaan, type Jawaban, type Pertanyaan } from "@/lib/kuesioner/usia-mandiri";
 import { alamatSitus } from "@/lib/situs";
 import { rapikanNamaOrang } from "@/lib/teks/nama";
 import { tanggalJam } from "@/lib/waktu";
@@ -83,7 +83,7 @@ async function Isi({
     );
   }
 
-  const { event, baris: semua } = rekap;
+  const { event, baris: semua, arsip } = rekap;
   const filter: FilterRekap = Object.fromEntries(
     KUNCI_FILTER.map((k) => [k, typeof p[k] === "string" ? (p[k] as string).slice(0, 80) : ""]),
   );
@@ -173,8 +173,9 @@ async function Isi({
               Kemungkinan orang yang sama ({gugus.length})
             </h2>
             <p className="mt-1 mb-4 text-sm text-muted">
-              Dideteksi otomatis dari desa, kelompok & jenis kelamin yang sama, lalu kemiripan nama (lengkap, pendek, atau panggilan), nomor WhatsApp, perangkat, dan
-              jawaban (pilihan yang jarang dipilih orang lain bernilai lebih). Nama boleh berbeda. Periksa dulu sebelum menggabungkan.
+              Dideteksi dari penanda identitas saja: nama (lengkap, pendek, panggilan, atau salah ketik), desa, kelompok, perangkat, dan nomor HP. Jawaban
+              kuesioner tidak dipakai, karena jawaban yang kebetulan sama bukan bukti orang yang sama. Periksa dulu sebelum menggabungkan; tidak ada isian yang
+              dihapus.
             </p>
             <DaftarGanda gugus={gugus} semua={semua} slug={slug} />
           </Card>
@@ -213,7 +214,7 @@ async function Isi({
                 Ketuk nama untuk melihat jawaban lengkap dan tombol hapus (dua kali konfirmasi). Tanda <TriangleAlert className="inline size-4 text-danger" aria-label="ganda" /> =
                 kemungkinan diisi orang yang sama (lihat bagian Kemungkinan orang yang sama).
               </p>
-              <DaftarResponden baris={baris} ganda={ganda} slug={slug} />
+              <DaftarResponden baris={baris} arsip={arsip} ganda={ganda} slug={slug} />
             </Card>
           </>
         )}
@@ -464,7 +465,8 @@ function DaftarGanda({ gugus, semua, slug }: { gugus: GugusGanda[]; semua: Baris
               slug={slug}
               baru={ringkas(baru)}
               lama={ringkas(lama)}
-              berbeda={kunciBerbeda(lama.answers, baru.answers)}
+              berbeda={kunciBerbeda(lama.answers, baru.answers).map((k) => ({ kunci: k, cara: caraGabung(k, baru.answers, lama.answers) }))}
+              gabungan={gabungJawaban([lama.answers, baru.answers])}
               label={label}
               alasan={p.alasan}
               tingkat={p.tingkat}
@@ -476,8 +478,28 @@ function DaftarGanda({ gugus, semua, slug }: { gugus: GugusGanda[]; semua: Baris
   );
 }
 
-function DaftarResponden({ baris, ganda, slug }: { baris: BarisRespons[]; ganda: Set<string>; slug: string }) {
+function RincianJawaban({ answers }: { answers: Jawaban }) {
+  return (
+    <dl className="grid gap-x-4 gap-y-1.5 rounded-control bg-surface-muted p-3 text-sm sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+      {semuaPertanyaan().map((q) => (
+        <div key={q.key} className="contents">
+          <dt className="text-muted">{q.label}</dt>
+          <dd>
+            {tampil(answers[q.key])}
+            {q.jenis === "banyak" && answers[`${q.key}_lainnya`] ? ` (lainnya: ${tampil(answers[`${q.key}_lainnya`])})` : ""}
+          </dd>
+        </div>
+      ))}
+      <dt className="text-muted">WhatsApp</dt>
+      <dd>{tampil(answers.whatsapp)}</dd>
+    </dl>
+  );
+}
+
+function DaftarResponden({ baris, arsip, ganda, slug }: { baris: BarisRespons[]; arsip: BarisArsip[]; ganda: Set<string>; slug: string }) {
   const terbaru = [...baris].reverse();
+  const arsipDari = new Map<string, BarisArsip[]>();
+  for (const a of arsip) arsipDari.set(a.digabung_ke, [...(arsipDari.get(a.digabung_ke) ?? []), a]);
   return (
     <ul className="flex flex-col divide-y divide-border">
       {terbaru.map((b) => (
@@ -495,19 +517,28 @@ function DaftarResponden({ baris, ganda, slug }: { baris: BarisRespons[]; ganda:
               </span>
               <span className="shrink-0 text-xs text-muted">{tanggalJam(b.created_at)}</span>
             </summary>
-            <dl className="mt-2 grid gap-x-4 gap-y-1.5 rounded-control bg-surface-muted p-3 text-sm sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-              {semuaPertanyaan().map((q) => (
-                <div key={q.key} className="contents">
-                  <dt className="text-muted">{q.label}</dt>
-                  <dd>
-                    {tampil(b.answers[q.key])}
-                    {q.jenis === "banyak" && b.answers[`${q.key}_lainnya`] ? ` (lainnya: ${tampil(b.answers[`${q.key}_lainnya`])})` : ""}
-                  </dd>
+            <div className="mt-2">
+              <RincianJawaban answers={b.answers} />
+            </div>
+            {b.answers_asli ? (
+              <details className="mt-2 rounded-control ring-1 ring-border">
+                <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+                  Gabungan dari {1 + (arsipDari.get(b.id)?.length ?? 0)} isian · lihat isian asli
+                </summary>
+                <div className="flex flex-col gap-3 px-3 pb-3">
+                  {[{ id: b.id, answers: b.answers_asli, created_at: b.created_at }, ...(arsipDari.get(b.id) ?? [])]
+                    .sort((x, y) => y.created_at.localeCompare(x.created_at))
+                    .map((x) => (
+                      <div key={x.id}>
+                        <p className="mb-1 text-xs text-muted">
+                          {rapikanNamaOrang(x.answers.nama) || "-"} · dikirim {tanggalJam(x.created_at)}
+                        </p>
+                        <RincianJawaban answers={x.answers} />
+                      </div>
+                    ))}
                 </div>
-              ))}
-              <dt className="text-muted">WhatsApp</dt>
-              <dd>{tampil(b.answers.whatsapp)}</dd>
-            </dl>
+              </details>
+            ) : null}
             <div className="mt-2 flex">
               <TombolHapusRespons id={b.id} slug={slug} nama={String(b.answers.nama ?? "responden ini")} />
             </div>

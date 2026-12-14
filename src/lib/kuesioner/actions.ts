@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { bacaAdmin, punyaIzin } from "@/lib/auth/admin";
 import type { StateAksi } from "@/lib/pengaturan/actions";
 import { createClient } from "@/lib/supabase/server";
-import { gabungJawaban, type SumberJawaban } from "./ganda";
+import { gabungJawaban } from "./ganda";
 import type { Jawaban } from "./usia-mandiri";
 
 /** Buka/tutup event publik (hanya pengembang; RLS tetap pembatasnya). */
@@ -54,11 +54,11 @@ export async function hapusResponsEvent(_prev: StateAksi, formData: FormData): P
 
 /**
  * Gabungkan dua jawaban yang kemungkinan dari orang yang sama (hanya
- * pengembang). Jawaban gabungan disimpan di `simpan`, lalu `buang` dihapus,
- * dalam satu transaksi lewat RPC gabung_respons_event (RLS & aal2 tetap
- * pembatasnya; tercatat di Jejak aktivitas). Untuk setiap pertanyaan yang
- * jawabannya berbeda, form mengirim `pilih:<kunci>` = "simpan" | "buang";
- * bagian yang kosong di satu sisi otomatis diisi dari sisi lain.
+ * pengembang). Seluruh isi jawaban disatukan (`gabungJawaban`) dan disimpan
+ * di isian terbaru; tidak ada isian yang dihapus: isi asli isian terbaru
+ * disalin ke `answers_asli`, isian lama ditandai `digabung_ke` (arsip).
+ * Satu transaksi lewat RPC gabung_respons_event (RLS & aal2 tetap
+ * pembatasnya; tercatat di Jejak aktivitas).
  */
 export async function gabungResponsEvent(_prev: StateAksi, formData: FormData): Promise<StateAksi> {
   const supabase = await createClient();
@@ -72,21 +72,18 @@ export async function gabungResponsEvent(_prev: StateAksi, formData: FormData): 
   const slug = String(formData.get("slug") ?? "");
   if (!simpan || !buang || simpan === buang) return { galat: "Mohon maaf, pilih dua jawaban yang berbeda." };
 
-  const { data, error } = await supabase.from("event_responses").select("id, answers").eq("event_slug", slug).in("id", [simpan, buang]);
+  const { data, error } = await supabase.from("event_responses").select("id, answers, created_at").eq("event_slug", slug).in("id", [simpan, buang]);
   const utama = data?.find((r) => r.id === simpan);
   const lain = data?.find((r) => r.id === buang);
   if (error || !utama || !lain) return { galat: "Mohon maaf, jawaban tidak ditemukan. Silakan muat ulang halaman." };
 
-  const pilihan: Record<string, SumberJawaban> = {};
-  for (const [k, v] of formData.entries()) {
-    if (!k.startsWith("pilih:")) continue;
-    pilihan[k.slice(6)] = v === "buang" ? "lain" : v === "keduanya" ? "keduanya" : "utama";
-  }
-  const hasil = gabungJawaban(utama.answers as Jawaban, lain.answers as Jawaban, pilihan);
+  // Urut waktu isi: isian yang lebih baru menjadi dasar jawaban gabungan.
+  const urut = [utama, lain].sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)));
+  const hasil = gabungJawaban(urut.map((r) => r.answers as Jawaban));
 
   const { error: galatGabung } = await supabase.rpc("gabung_respons_event", { p_simpan: simpan, p_buang: buang, p_answers: hasil });
   if (galatGabung) return { galat: "Mohon maaf, jawaban belum berhasil digabungkan. Silakan coba lagi." };
 
   refresh();
-  return { pesan: "Dua jawaban sudah digabungkan menjadi satu." };
+  return { pesan: "Jawaban sudah digabungkan. Isian aslinya tetap tersimpan sebagai arsip." };
 }
