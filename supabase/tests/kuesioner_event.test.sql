@@ -237,6 +237,23 @@ select uji.coba('Anon: ditolak setelah event ditutup pengembang',
       values ('kuesioner-usia-mandiri-2026-12', '{"nama":"Uji"}') $q$, false);
 reset role;
 
+-- Kode kiriman (migrasi 20261214090000_kirim_id_event_responses): kiriman
+-- ulang dengan kode yang sama ditolak, tanpa kode tetap boleh.
+update public.events set is_open = true where slug = 'kuesioner-usia-mandiri-2026-12';
+set local role anon;
+select uji.coba('Anon: bisa mengirim dengan kode kiriman',
+  $q$ insert into public.event_responses (event_slug, answers, kirim_id)
+      values ('kuesioner-usia-mandiri-2026-12', '{"nama":"Uji"}', '00000000-0000-0000-0000-0000000000c1') $q$, true);
+select uji.coba('Anon: kiriman ulang dengan kode yang sama ditolak',
+  $q$ insert into public.event_responses (event_slug, answers, kirim_id)
+      values ('kuesioner-usia-mandiri-2026-12', '{"nama":"Uji"}', '00000000-0000-0000-0000-0000000000c1') $q$, false);
+select uji.coba('Anon: kiriman tanpa kode tetap boleh berulang',
+  $q$ insert into public.event_responses (event_slug, answers)
+      values ('kuesioner-usia-mandiri-2026-12', '{"nama":"Uji"}') $q$, true);
+reset role;
+select uji.cek('Kode kiriman: hanya satu baris berkode tersimpan',
+  (select count(*) = 1 from public.event_responses where kirim_id = '00000000-0000-0000-0000-0000000000c1'));
+
 -- Batas jumlah kiriman per event.
 update public.events set is_open = true, max_responses = 1 where slug = 'kuesioner-usia-mandiri-2026-12';
 set local role anon;
