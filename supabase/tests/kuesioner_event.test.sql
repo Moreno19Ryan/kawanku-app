@@ -236,6 +236,35 @@ delete from public.event_responses where id in ('00000000-0000-0000-0000-0000000
 select uji.cek('Gabung: menghapus isian gabungan ikut menghapus arsipnya',
   not exists (select 1 from public.event_responses where id = '00000000-0000-0000-0000-00000000e101'));
 
+-- Tanda bukan orang yang sama (migrasi 20261214150000_bukan_ganda).
+insert into public.event_responses (id, event_slug, answers) values
+  ('00000000-0000-0000-0000-00000000e201', 'kuesioner-usia-mandiri-2026-12', '{"nama":"Maxal"}'),
+  ('00000000-0000-0000-0000-00000000e202', 'kuesioner-usia-mandiri-2026-12', '{"nama":"Muhammad Maxal"}');
+set local role authenticated;
+select uji.sebagai('00000000-0000-0000-0000-0000000000a1');
+select uji.coba('Admin desa: tidak bisa menandai bukan orang yang sama',
+  $q$ insert into public.event_bukan_ganda (respons_a, respons_b)
+      values ('00000000-0000-0000-0000-00000000e201', '00000000-0000-0000-0000-00000000e202') $q$, false);
+select uji.sebagai('00000000-0000-0000-0000-0000000000a5');
+select uji.coba('Pengembang: bisa menandai bukan orang yang sama',
+  $q$ insert into public.event_bukan_ganda (respons_a, respons_b)
+      values ('00000000-0000-0000-0000-00000000e201', '00000000-0000-0000-0000-00000000e202') $q$, true);
+select uji.coba('Pengembang: pasangan yang sama tidak bisa ditandai dua kali',
+  $q$ insert into public.event_bukan_ganda (respons_a, respons_b)
+      values ('00000000-0000-0000-0000-00000000e201', '00000000-0000-0000-0000-00000000e202') $q$, false);
+select uji.coba('Pengembang: pasangan harus urut (a < b)',
+  $q$ insert into public.event_bukan_ganda (respons_a, respons_b)
+      values ('00000000-0000-0000-0000-00000000e202', '00000000-0000-0000-0000-00000000e201') $q$, false);
+reset role;
+set local role anon;
+select uji.coba('Anon: tidak bisa membaca tanda bukan orang yang sama',
+  $q$ select 1 from public.event_bukan_ganda $q$, false);
+reset role;
+delete from public.event_responses where id = '00000000-0000-0000-0000-00000000e201';
+select uji.cek('Bukan ganda: tanda ikut terhapus bila isiannya dihapus',
+  not exists (select 1 from public.event_bukan_ganda where respons_b = '00000000-0000-0000-0000-00000000e202'));
+delete from public.event_responses where id = '00000000-0000-0000-0000-00000000e202';
+
 -- Perapian nama (migrasi 20261207100000_rapikan_nama_kuesioner).
 select uji.cek('Rapikan nama: kapital tiap kata, sisanya kecil',
   private.rapikan_nama_orang('  muhammad   RIZKY al-fatih ') = 'Muhammad Rizky Al-Fatih');

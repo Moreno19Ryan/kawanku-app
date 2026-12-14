@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ChevronLeft, Download, ExternalLink, FileText, TriangleAlert } from "lucide-react";
 import { PILIHAN_DESA, kelompokDesa } from "@/config/wilayah-bekasi-timur";
 import { SaklarEvent } from "@/components/kuesioner/saklar-event";
+import { TombolBatalBukanGanda } from "@/components/kuesioner/bukan-ganda";
 import { GabungGanda, type ResponsGanda } from "@/components/kuesioner/gabung-ganda";
 import { TombolHapusRespons } from "@/components/kuesioner/tombol-hapus-respons";
 import { PageHeader } from "@/components/layout/page-header";
@@ -15,8 +16,8 @@ import { FormOtomatis } from "@/components/ui/form-otomatis";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { Memuat } from "@/components/ui/memuat";
 import { wajibIzin } from "@/lib/auth/admin";
-import { getRekapEvent, type BarisArsip } from "@/lib/kuesioner/dev";
-import { cariGanda, caraGabung, gabungJawaban, idGanda, kunciBerbeda, type GugusGanda } from "@/lib/kuesioner/ganda";
+import { getRekapEvent, type BarisArsip, type BukanGanda } from "@/lib/kuesioner/dev";
+import { cariGanda, caraGabung, gabungJawaban, idGanda, kunciBerbeda, kunciPasangan, type GugusGanda } from "@/lib/kuesioner/ganda";
 import {
   KUNCI_FILTER,
   daftarTeksBebas,
@@ -83,12 +84,12 @@ async function Isi({
     );
   }
 
-  const { event, baris: semua, arsip } = rekap;
+  const { event, baris: semua, arsip, bukanGanda } = rekap;
   const filter: FilterRekap = Object.fromEntries(
     KUNCI_FILTER.map((k) => [k, typeof p[k] === "string" ? (p[k] as string).slice(0, 80) : ""]),
   );
   const baris = terapkanFilter(semua, filter);
-  const gugus = cariGanda(semua);
+  const gugus = cariGanda(semua, new Set(bukanGanda.map((t) => kunciPasangan(t.respons_a, t.respons_b))));
   const ganda = idGanda(gugus);
   const jalurPublik = HALAMAN_PUBLIK[slug];
   const adaFilter = KUNCI_FILTER.some((k) => filter[k]);
@@ -180,6 +181,8 @@ async function Isi({
             <DaftarGanda gugus={gugus} semua={semua} slug={slug} />
           </Card>
         ) : null}
+
+        {bukanGanda.length ? <DaftarBukanGanda tanda={bukanGanda} semua={[...semua, ...arsip]} /> : null}
 
         {baris.length === 0 ? (
           <Card className="text-sm text-muted">Belum ada respons{adaFilter ? " yang sesuai filter" : ""}.</Card>
@@ -475,6 +478,37 @@ function DaftarGanda({ gugus, semua, slug }: { gugus: GugusGanda[]; semua: Baris
         );
       })}
     </div>
+  );
+}
+
+function DaftarBukanGanda({ tanda, semua }: { tanda: BukanGanda[]; semua: BarisRespons[] }) {
+  const peta = new Map(semua.map((b) => [b.id, b]));
+  const sebut = (id: string) => {
+    const b = peta.get(id);
+    return b ? `${rapikanNamaOrang(b.answers.nama) || "-"} (${tanggalJam(b.created_at)})` : "-";
+  };
+  return (
+    <Card>
+      <details>
+        <summary className="cursor-pointer text-lg font-semibold">Sudah diperiksa: bukan orang yang sama ({tanda.length})</summary>
+        <p className="mt-1 mb-3 text-sm text-muted">
+          Pasangan ini dihitung sebagai dua orang berbeda dan tidak ditampilkan di Kemungkinan orang yang sama. Batalkan tanda bila ternyata keliru.
+        </p>
+        <ul className="flex flex-col gap-2">
+          {tanda.map((t) => (
+            <li key={t.id} className="flex flex-col gap-2 rounded-control bg-surface-muted p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="break-words">
+                  {sebut(t.respons_a)} <span className="text-muted">dan</span> {sebut(t.respons_b)}
+                </p>
+                <p className="text-xs text-muted">Ditandai {tanggalJam(t.created_at)}</p>
+              </div>
+              <TombolBatalBukanGanda id={t.id} />
+            </li>
+          ))}
+        </ul>
+      </details>
+    </Card>
   );
 }
 

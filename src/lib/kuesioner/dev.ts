@@ -9,16 +9,21 @@ const PER_HALAMAN = 1000;
 /** Isian asli yang sudah digabungkan ke isian lain (arsip, tidak dihitung di laporan). */
 export type BarisArsip = BarisRespons & { digabung_ke: string };
 
+/** Pasangan isian yang sudah ditandai pengembang "bukan orang yang sama". */
+export type BukanGanda = { id: string; respons_a: string; respons_b: string; created_at: string };
+
 /**
  * Event + semua jawabannya untuk pengembang. Dibaca dengan sesi pengguna:
  * RLS hanya mengizinkan pemegang sistem.kelola (dan aal2 bila ber-MFA).
  * `baris` = isian aktif (dihitung di laporan); `arsip` = isian asli yang
- * sudah digabungkan (migrasi 20261214120000_gabung_tanpa_hapus).
+ * sudah digabungkan (migrasi 20261214120000_gabung_tanpa_hapus);
+ * `bukanGanda` = pasangan yang ditandai bukan orang yang sama (migrasi
+ * 20261214150000_bukan_ganda; kosong bila tabelnya belum ada).
  * Null bila event tidak ada; `galat` bila database menolak/galat.
  */
 export async function getRekapEvent(
   slug: string,
-): Promise<{ event: EventDev; baris: BarisRespons[]; arsip: BarisArsip[] } | { galat: string } | null> {
+): Promise<{ event: EventDev; baris: BarisRespons[]; arsip: BarisArsip[]; bukanGanda: BukanGanda[] } | { galat: string } | null> {
   const supabase = await createClient();
   const { data: event, error } = await supabase
     .from("events")
@@ -58,7 +63,15 @@ export async function getRekapEvent(
     if (digabung_ke) arsip.push({ ...b, digabung_ke });
     else baris.push(b);
   }
-  return { event, baris, arsip };
+  // RLS & FK: hanya pengembang, dan hanya pasangan yang isiannya masih ada.
+  const id = new Set([...baris, ...arsip].map((b) => b.id));
+  const { data: tanda } = await supabase
+    .from("event_bukan_ganda")
+    .select("id, respons_a, respons_b, created_at")
+    .order("created_at", { ascending: false })
+    .returns<BukanGanda[]>();
+  const bukanGanda = (tanda ?? []).filter((t) => id.has(t.respons_a) && id.has(t.respons_b));
+  return { event, baris, arsip, bukanGanda };
 }
 
 /** Semua event (untuk daftar di Panel pengembang). */
