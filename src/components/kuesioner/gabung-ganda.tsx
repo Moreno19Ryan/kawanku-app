@@ -6,6 +6,7 @@ import { useFormAksi } from "@/components/pengaturan/use-form-aksi";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { gabungResponsEvent } from "@/lib/kuesioner/actions";
+import type { CaraGabung } from "@/lib/kuesioner/ganda";
 
 export type ResponsGanda = { id: string; nama: string; waktu: string; answers: Record<string, unknown> };
 
@@ -15,16 +16,24 @@ function tampil(v: unknown): string {
   return v == null || v === "" ? "-" : String(v);
 }
 
+const KETERANGAN_CARA: Record<CaraGabung, string> = {
+  terbaru: "dihitung isian terbaru",
+  keduanya: "keduanya disimpan",
+  "lebih lengkap": "dipakai yang lebih lengkap",
+};
+
 /**
- * Satu pasangan kemungkinan isian ganda: perbedaan jawaban berdampingan,
- * pilihan per pertanyaan, lalu "Gabungkan" (dua langkah). Jawaban terbaru
- * yang disimpan; jawaban lama dihapus setelah isinya digabungkan.
+ * Satu pasangan kemungkinan isian ganda: alasan (penanda identitas), isi
+ * yang berbeda beserta cara menyatukannya, lalu "Gabungkan" (dua langkah).
+ * Seluruh isi jawaban disatukan ke isian terbaru; tidak ada isian yang
+ * dihapus (isian lama disimpan sebagai arsip).
  */
 export function GabungGanda({
   slug,
   baru,
   lama,
   berbeda,
+  gabungan,
   label,
   alasan,
   tingkat,
@@ -32,17 +41,14 @@ export function GabungGanda({
   slug: string;
   baru: ResponsGanda;
   lama: ResponsGanda;
-  /** Kunci jawaban yang isinya berbeda (keduanya terisi). */
-  berbeda: string[];
+  /** Jawaban yang isinya berbeda (keduanya terisi) dan cara menyatukannya. */
+  berbeda: { kunci: string; cara: CaraGabung }[];
+  /** Pratinjau jawaban gabungan. */
+  gabungan: Record<string, unknown>;
   label: Record<string, string>;
   alasan: string[];
   tingkat: "sangat mungkin" | "mungkin";
 }) {
-  // Bawaan: jawaban terbaru, kecuali nama memakai yang lebih lengkap.
-  const awal = Object.fromEntries(
-    berbeda.map((k) => [k, k === "nama" && tampil(lama.answers.nama).length > tampil(baru.answers.nama).length ? "buang" : "simpan"]),
-  );
-  const [pilih, setPilih] = useState<Record<string, string>>(awal);
   const [yakin, setYakin] = useState(false);
   const [state, onSubmit, pending] = useFormAksi(gabungResponsEvent);
 
@@ -51,9 +57,6 @@ export function GabungGanda({
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="simpan" value={baru.id} />
       <input type="hidden" name="buang" value={lama.id} />
-      {berbeda.map((k) => (
-        <input key={k} type="hidden" name={`pilih:${k}`} value={pilih[k]} />
-      ))}
 
       <div className="flex flex-wrap items-center gap-2">
         <Badge nada={tingkat === "sangat mungkin" ? "bahaya" : "utama"}>{tingkat === "sangat mungkin" ? "Sangat mungkin orang yang sama" : "Mungkin orang yang sama"}</Badge>
@@ -74,45 +77,47 @@ export function GabungGanda({
       </div>
 
       {berbeda.length ? (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm font-medium">Jawaban yang berbeda: pilih yang dipakai</legend>
-          {berbeda.map((k) => (
-            <div key={k} className="rounded-control bg-surface p-3">
-              <p className="mb-1.5 text-xs font-medium text-muted">{label[k] ?? k}</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {(Array.isArray(baru.answers[k]) && Array.isArray(lama.answers[k]) ? (["buang", "simpan", "keduanya"] as const) : (["buang", "simpan"] as const)).map((sisi) => {
-                  const aktif = pilih[k] === sisi;
-                  const isi =
-                    sisi === "keduanya"
-                      ? `Gabungan keduanya: ${tampil([...new Set([...(baru.answers[k] as unknown[]), ...(lama.answers[k] as unknown[])])])}`
-                      : tampil((sisi === "simpan" ? baru : lama).answers[k]);
-                  return (
-                    <label
-                      key={sisi}
-                      className={`flex cursor-pointer items-start gap-2 rounded-control px-3 py-2 text-sm ring-1 ${sisi === "keduanya" ? "sm:col-span-2" : ""} ${aktif ? "bg-primary-soft ring-primary" : "ring-border"}`}
-                    >
-                      <input type="radio" name={`ui:${baru.id}:${k}`} checked={aktif} onChange={() => setPilih((p) => ({ ...p, [k]: sisi }))} className="mt-0.5" />
-                      <span className="min-w-0 break-words">{isi}</span>
-                    </label>
-                  );
-                })}
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium">Jawaban yang berbeda dan hasil gabungannya</p>
+          {berbeda.map(({ kunci: k, cara }) => (
+            <div key={k} className="rounded-control bg-surface p-3 text-sm">
+              <p className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-muted">
+                <span className="font-medium">{label[k] ?? k}</span>
+                <span>{KETERANGAN_CARA[cara]}</span>
+              </p>
+              <div className="grid gap-x-3 gap-y-1 sm:grid-cols-2">
+                <p className="min-w-0 break-words text-muted">
+                  <span className="text-xs">Lama: </span>
+                  {tampil(lama.answers[k])}
+                </p>
+                <p className="min-w-0 break-words text-muted">
+                  <span className="text-xs">Terbaru: </span>
+                  {tampil(baru.answers[k])}
+                </p>
               </div>
+              <p className="mt-1.5 min-w-0 break-words font-medium">
+                <span className="text-xs font-normal text-muted">Hasil: </span>
+                {tampil(gabungan[k])}
+              </p>
             </div>
           ))}
-        </fieldset>
+        </div>
       ) : (
         <p className="text-sm text-muted">Isi kedua jawaban sama persis.</p>
       )}
-      <p className="text-xs text-muted">Bagian yang kosong di salah satu isian otomatis diisi dari isian lainnya.</p>
+      <p className="text-xs text-muted">
+        Bagian yang kosong di salah satu isian otomatis diisi dari isian lainnya. Kedua isian asli tetap tersimpan sebagai arsip.
+      </p>
 
       {yakin ? (
-        <div className="flex flex-col gap-2 rounded-control bg-danger/5 p-3 ring-1 ring-danger/30">
-          <p className="text-sm text-danger">
-            Isian lebih lama akan dihapus setelah jawabannya digabungkan ke isian terbaru. Tindakan ini tidak bisa dibatalkan.
+        <div className="flex flex-col gap-2 rounded-control bg-primary-soft p-3 ring-1 ring-primary/30">
+          <p className="text-sm">
+            Jawaban gabungan disimpan di isian terbaru dan dihitung sekali di laporan. Isian lebih lama tidak dihapus, hanya
+            diarsipkan.
           </p>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={pending} className={buttonClass("bahaya")}>
-              {pending ? "Menggabungkan…" : "Gabungkan permanen"}
+            <button type="submit" disabled={pending} className={buttonClass("utama")}>
+              {pending ? "Menggabungkan…" : "Ya, gabungkan"}
             </button>
             <button type="button" onClick={() => setYakin(false)} className={buttonClass("netral")}>
               Batal

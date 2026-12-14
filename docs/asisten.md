@@ -168,6 +168,36 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   (migrasi `20261207090000_gabung_respons_event`: ubah isian terbaru +
   hapus yang lama dalam satu transaksi, hanya `sistem.kelola`, tercatat di
   Jejak aktivitas). Ubin laporan lengkap & kolom CSV memakai deteksi ini.
+- **Isian ganda v2** (koreksi Reno, 14 Des 2026), menggantikan skor di atas:
+  - Hanya **penanda identitas** yang dibaca: nama, desa, kelompok, perangkat,
+    nomor HP. Kemiripan jawaban tidak dipakai lagi (jawaban yang kebetulan
+    sama bukan bukti orang yang sama). Poin (`POIN`): nama sama +4, sangat
+    mirip/terkandung +3, panggilan +2, beda −3; desa & kelompok sama +2,
+    beda −2; perangkat sama +2; HP sama +5, beda −4. "Mungkin" ≥ 5,
+    "sangat mungkin" ≥ 8. Dibandingkan hanya bila sekelompok atau HP-nya
+    sama. Nama banyak kata dinilai per kata tanpa "Muhammad" (supaya
+    "Muhammad Hasbi" tidak dianggap mirip "Muhammad Bhustan").
+  - **Gabungkan tanpa menghapus** (`gabungJawaban()`, migrasi
+    `20261214120000_gabung_tanpa_hapus`): seluruh isi disatukan ke isian
+    terbaru: pilihan ganda digabung semua, teks bebas (masukan, keahlian,
+    "lainnya") disimpan keduanya dipisah " | ", pilihan tunggal/skala/
+    matriks/gelar/jurusan dihitung isian terbaru, nama yang paling lengkap.
+    Isi asli isian terbaru disalin ke `answers_asli`; isian lama tetap utuh
+    dengan `digabung_ke` (arsip, tidak dihitung di laporan; ikut terhapus
+    bila isian gabungannya dihapus). Isian asli bisa dilihat di Daftar
+    responden ("Gabungan dari N isian"). Bila jenjang/jenis kelamin isian lama
+    berbeda, pertanyaan & opsi yang tidak berlaku untuk jawaban terbaru tidak
+    dibawa dari isian lama (`rapikanSesuaiJenjang`). Keahlian digabung
+    dengan koma (tetap terhitung per butir).
+  - Perangkat yang dipakai lebih dari 3 nama berbeda (HP panitia / jenis HP
+    umum; sidik perangkat hanya jenis HP + browser) tidak dihitung sebagai
+    bukti (`BATAS_PERANGKAT_UMUM`).
+- Laporan lengkap **tingkat daerah** (Reno, 14 Des 2026,
+  `LaporanDaerahRinci`): tambahan "Sebaran jawaban per desa" (setiap
+  pertanyaan: jumlah & persen per desa, plus rata-rata penilaian per desa)
+  dan "Jawaban per responden" (kartu per orang, urut desa → kelompok →
+  nama, semua pertanyaan yang dijawab). Jawaban yang menyangkut pengurus
+  atau berkata kasar tidak ditautkan ke nama. Laporan desa/kelompok tetap.
 - Laporan lengkap (koreksi Reno, 7 Des 2026): jawaban terbuka menampilkan
   **nama responden** + desa/kelompok; isian yang menyangkut pengurus tetap
   dipisah (tanpa nama; sejak 12 Des 2026 di semua tingkat) dan isian berkata kasar

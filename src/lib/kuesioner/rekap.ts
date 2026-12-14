@@ -6,7 +6,14 @@ import { DESA_BEKASI_TIMUR, DESA_BOARDING, DESA_LAINNYA, kelompokDesa } from "@/
 import { rapikanNamaOrang } from "@/lib/teks/nama";
 import { BERSEDIA_TERLIBAT, LANGKAH, semuaPertanyaan, type Jawaban } from "./usia-mandiri";
 
-export type BarisRespons = { id: string; answers: Jawaban; created_at: string; user_agent_hash: string | null };
+export type BarisRespons = {
+  id: string;
+  answers: Jawaban;
+  created_at: string;
+  user_agent_hash: string | null;
+  /** Jawaban asli sebelum menerima jawaban gabungan (bila pernah digabung). */
+  answers_asli?: Jawaban | null;
+};
 
 export type FilterRekap = { desa?: string; kelompok?: string; usia?: string; jenis_kelamin?: string; kegiatan?: string };
 export const KUNCI_FILTER = ["desa", "kelompok", "usia", "jenis_kelamin", "kegiatan"] as const;

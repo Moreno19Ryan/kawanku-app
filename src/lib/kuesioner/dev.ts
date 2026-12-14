@@ -6,14 +6,19 @@ export type EventDev = { id: string; slug: string; title: string; is_open: boole
 
 const PER_HALAMAN = 1000;
 
+/** Isian asli yang sudah digabungkan ke isian lain (arsip, tidak dihitung di laporan). */
+export type BarisArsip = BarisRespons & { digabung_ke: string };
+
 /**
  * Event + semua jawabannya untuk pengembang. Dibaca dengan sesi pengguna:
  * RLS hanya mengizinkan pemegang sistem.kelola (dan aal2 bila ber-MFA).
+ * `baris` = isian aktif (dihitung di laporan); `arsip` = isian asli yang
+ * sudah digabungkan (migrasi 20261214120000_gabung_tanpa_hapus).
  * Null bila event tidak ada; `galat` bila database menolak/galat.
  */
 export async function getRekapEvent(
   slug: string,
-): Promise<{ event: EventDev; baris: BarisRespons[] } | { galat: string } | null> {
+): Promise<{ event: EventDev; baris: BarisRespons[]; arsip: BarisArsip[] } | { galat: string } | null> {
   const supabase = await createClient();
   const { data: event, error } = await supabase
     .from("events")
@@ -23,21 +28,37 @@ export async function getRekapEvent(
   if (error) return { galat: "Mohon maaf, data event belum bisa dimuat." };
   if (!event) return null;
 
+  type Mentah = BarisRespons & { digabung_ke?: string | null };
+  const ambil = async (kolom: string) => {
+    const hasil: Mentah[] = [];
+    for (let dari = 0; dari < event.max_responses; dari += PER_HALAMAN) {
+      const { data, error: e } = await supabase
+        .from("event_responses")
+        .select(kolom)
+        .eq("event_slug", slug)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(dari, dari + PER_HALAMAN - 1)
+        .returns<Mentah[]>();
+      if (e) return { kode: e.code };
+      hasil.push(...(data ?? []));
+      if (!data || data.length < PER_HALAMAN) break;
+    }
+    return { hasil };
+  };
+
+  let r = await ambil("id, answers, created_at, user_agent_hash, answers_asli, digabung_ke");
+  // 42703 = kolom arsip belum ada (migrasi belum diterapkan): baca seperti dulu.
+  if ("kode" in r && r.kode === "42703") r = await ambil("id, answers, created_at, user_agent_hash");
+  if ("kode" in r) return { galat: "Mohon maaf, jawaban belum bisa dimuat." };
+
   const baris: BarisRespons[] = [];
-  for (let dari = 0; dari < event.max_responses; dari += PER_HALAMAN) {
-    const { data, error: e } = await supabase
-      .from("event_responses")
-      .select("id, answers, created_at, user_agent_hash")
-      .eq("event_slug", slug)
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true })
-      .range(dari, dari + PER_HALAMAN - 1)
-      .returns<BarisRespons[]>();
-    if (e) return { galat: "Mohon maaf, jawaban belum bisa dimuat." };
-    baris.push(...(data ?? []));
-    if (!data || data.length < PER_HALAMAN) break;
+  const arsip: BarisArsip[] = [];
+  for (const { digabung_ke, ...b } of r.hasil) {
+    if (digabung_ke) arsip.push({ ...b, digabung_ke });
+    else baris.push(b);
   }
-  return { event, baris };
+  return { event, baris, arsip };
 }
 
 /** Semua event (untuk daftar di Panel pengembang). */

@@ -12,7 +12,7 @@ import { hapusResponsEvent } from "@/lib/kuesioner/actions";
  * terhapus karena salah pencet: (1) tombol "Hapus jawaban ini" membuka
  * peringatan, (2) tombol "Hapus permanen" baru aktif setelah mengetik HAPUS.
  */
-export function TombolHapusRespons({ id, slug, nama }: { id: string; slug: string; nama: string }) {
+export function TombolHapusRespons({ id, slug, nama, jumlahArsip = 0 }: { id: string; slug: string; nama: string; /** Isian asli yang digabungkan ke jawaban ini (ikut terhapus). */ jumlahArsip?: number }) {
   const [terbuka, setTerbuka] = useState(false);
   const [ketik, setKetik] = useState("");
   const [state, onSubmit, pending] = useFormAksi(hapusResponsEvent);
@@ -32,7 +32,10 @@ export function TombolHapusRespons({ id, slug, nama }: { id: string; slug: strin
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="slug" value={slug} />
       <p className="text-sm font-semibold text-danger">Hapus jawaban dari {nama}?</p>
-      <p className="text-sm text-muted">Jawaban terhapus permanen dan tidak bisa dikembalikan. Ketik HAPUS untuk melanjutkan.</p>
+      <p className="text-sm text-muted">
+        Jawaban terhapus permanen dan tidak bisa dikembalikan
+        {jumlahArsip ? `, termasuk ${jumlahArsip} isian asli yang sudah digabungkan ke jawaban ini` : ""}. Ketik HAPUS untuk melanjutkan.
+      </p>
       <input
         name="konfirmasi"
         value={ketik}
