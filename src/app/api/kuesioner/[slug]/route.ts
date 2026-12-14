@@ -7,7 +7,9 @@ const VALIDATOR: Record<string, typeof validasiJawaban> = {
   [SLUG_USIA_MANDIRI]: validasiJawaban,
 };
 
-type Kiriman = { answers?: unknown; durasiDetik?: unknown; kk_tt?: unknown };
+type Kiriman = { answers?: unknown; durasiDetik?: unknown; kirimId?: unknown; kk_tt?: unknown };
+
+const POLA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Kirim jawaban kuesioner event publik (tanpa login). Disimpan dengan
@@ -19,6 +21,11 @@ type Kiriman = { answers?: unknown; durasiDetik?: unknown; kk_tt?: unknown };
  *   - durasi pengisian minimal, dihitung di perangkat (bukan jam server,
  *     karena jam HP bisa selisih): terlalu cepat → diminta periksa ulang,
  *     jawaban di perangkat tidak hilang.
+ *
+ * Kiriman ulang: perangkat mengirim `kirimId` (sekali per isian). Bila
+ * jawaban sudah tersimpan tetapi balasan tidak sampai (sinyal lemah) lalu
+ * responden menekan kirim lagi, database menolak kode yang sama (unique
+ * index) dan dijawab "berhasil", jadi tidak tercatat dua kali.
  */
 export async function POST(request: Request, ctx: RouteContext<"/api/kuesioner/[slug]">) {
   const { slug } = await ctx.params;
@@ -44,13 +51,19 @@ export async function POST(request: Request, ctx: RouteContext<"/api/kuesioner/[
   if (!supabase) return Response.json({ galat: "Mohon maaf, layanan sedang tidak tersedia." }, { status: 503 });
 
   const ua = request.headers.get("user-agent") ?? "";
-  const { error } = await supabase.from("event_responses").insert({
+  const kirimId = typeof body.kirimId === "string" && POLA_UUID.test(body.kirimId) ? body.kirimId.toLowerCase() : null;
+  const baris: { event_slug: string; answers: unknown; user_agent_hash: string | null; kirim_id?: string } = {
     event_slug: slug,
     answers: hasil.answers,
     user_agent_hash: ua ? createHash("sha256").update(`${slug}|${ua}`).digest("hex") : null,
-  });
+  };
+  let { error } = await supabase.from("event_responses").insert(kirimId ? { ...baris, kirim_id: kirimId } : baris);
+  // PGRST204 = kolom kirim_id belum ada (migrasi belum diterapkan): simpan tanpa kode.
+  if (error?.code === "PGRST204" && kirimId) ({ error } = await supabase.from("event_responses").insert(baris));
 
   if (error) {
+    // 23505 = kode kiriman ini sudah tersimpan sebelumnya: anggap terkirim.
+    if (error.code === "23505") return Response.json({ ok: true });
     // 42501 = ditolak RLS: event ditutup atau sudah penuh.
     if (error.code === "42501") {
       return Response.json({ galat: "Mohon maaf, kuesioner ini sudah ditutup." }, { status: 403 });

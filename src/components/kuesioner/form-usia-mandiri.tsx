@@ -21,7 +21,8 @@ import {
   type Pertanyaan,
 } from "@/lib/kuesioner/usia-mandiri";
 
-type Draf = { jawaban: Jawaban; langkah: number; mulaiAt: number | null };
+/** kirimId: kode kiriman sekali per isian, supaya kiriman ulang (balasan server tidak sampai) tidak tercatat dua kali. */
+type Draf = { jawaban: Jawaban; langkah: number; mulaiAt: number | null; kirimId?: string };
 type Status = "isi" | "mengirim" | "gagal" | "selesai" | "sudah";
 
 /** 0 = pembuka, 1..4 = bagian A..D (bagian C menyesuaikan jenjang). */
@@ -48,6 +49,16 @@ function hapus(key: string) {
   } catch {}
 }
 
+/** Kode kiriman acak (UUID v4). crypto.randomUUID hanya ada di konteks aman (HTTPS). */
+function buatKirimId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 /**
  * Form multi-langkah Kuesioner Generus: Pembuka → A → B → C (keseharian
  * untuk pelajar / kesiapan menikah untuk mandiri) → D →
@@ -65,6 +76,7 @@ export function FormUsiaMandiri({ slug }: { slug: string }) {
   const [langkah, setLangkah] = useState(0);
   const [jawaban, setJawaban] = useState<Jawaban>({});
   const [mulaiAt, setMulaiAt] = useState<number | null>(null);
+  const [kirimId, setKirimId] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("isi");
   const [galatKirim, setGalatKirim] = useState("");
   const [jenisKelaminTerkirim, setJenisKelaminTerkirim] = useState<string | null>(null);
@@ -81,6 +93,7 @@ export function FormUsiaMandiri({ slug }: { slug: string }) {
       setJawaban(d.jawaban);
       setLangkah(Math.min(Math.max(Number(d.langkah) || 0, 0), JUMLAH_BAGIAN));
       setMulaiAt(typeof d.mulaiAt === "number" ? d.mulaiAt : null);
+      setKirimId(typeof d.kirimId === "string" ? d.kirimId : null);
     } else if (baca<string>(KEY_SELESAI)) {
       setStatus("sudah");
     }
@@ -92,8 +105,8 @@ export function FormUsiaMandiri({ slug }: { slug: string }) {
   useEffect(() => {
     if (!siap || status === "selesai" || status === "sudah") return;
     if (langkah === 0 && Object.keys(jawaban).length === 0) return;
-    tulis(KEY_DRAF, { jawaban, langkah, mulaiAt } satisfies Draf);
-  }, [siap, status, jawaban, langkah, mulaiAt, KEY_DRAF]);
+    tulis(KEY_DRAF, { jawaban, langkah, mulaiAt, kirimId: kirimId ?? undefined } satisfies Draf);
+  }, [siap, status, jawaban, langkah, mulaiAt, kirimId, KEY_DRAF]);
 
   const bagian: Langkah | null = langkah >= 1 ? (langkahTampil(jawaban)[langkah - 1] ?? null) : null;
   const galat = useMemo(() => (bagian ? galatLangkah(bagian, jawaban) : []), [bagian, jawaban]);
@@ -121,6 +134,7 @@ export function FormUsiaMandiri({ slug }: { slug: string }) {
     hapus(KEY_SELESAI);
     setJawaban({});
     setMulaiAt(null);
+    setKirimId(null);
     setJenisKelaminTerkirim(null);
     setGalatKirim("");
     setStatus("isi");
@@ -138,11 +152,18 @@ export function FormUsiaMandiri({ slug }: { slug: string }) {
     setStatus("mengirim");
     setGalatKirim("");
     const durasiDetik = mulaiAt ? Math.round((Date.now() - mulaiAt) / 1000) : 0;
+    // Kode yang sama dipakai untuk setiap percobaan kirim isian ini, dan
+    // ikut tersimpan di draf (tetap sama walau halaman dimuat ulang).
+    const kode = kirimId ?? buatKirimId();
+    if (!kirimId) {
+      setKirimId(kode);
+      tulis(KEY_DRAF, { jawaban, langkah, mulaiAt, kirimId: kode } satisfies Draf);
+    }
     try {
       const res = await fetch(`/api/kuesioner/${slug}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers: jawaban, durasiDetik, kk_tt: honeypot.current?.value ?? "" }),
+        body: JSON.stringify({ answers: jawaban, durasiDetik, kirimId: kode, kk_tt: honeypot.current?.value ?? "" }),
       });
       const isi = (await res.json().catch(() => null)) as { ok?: boolean; galat?: string } | null;
       if (!res.ok || !isi?.ok) {
@@ -151,6 +172,7 @@ export function FormUsiaMandiri({ slug }: { slug: string }) {
         return;
       }
       setJenisKelaminTerkirim(String(jawaban.jenis_kelamin ?? ""));
+      setKirimId(null);
       hapus(KEY_DRAF);
       tulis(KEY_SELESAI, new Date().toISOString());
       setStatus("selesai");
