@@ -8,7 +8,7 @@ import { LaporanKuesionerLengkap } from "@/components/kuesioner/laporan-kuesione
 import { FormOtomatis } from "@/components/ui/form-otomatis";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { wajibIzin } from "@/lib/auth/admin";
-import { bacaCakupan, judulCakupan, namaFileLaporan, saringCakupan, totalKelompokCakupan, type Cakupan } from "@/lib/kuesioner/cakupan";
+import { bacaCakupan, judulCakupan, laporanPadat, namaFileLaporan, saringCakupan, totalKelompokCakupan, type Cakupan } from "@/lib/kuesioner/cakupan";
 import { getRekapEvent } from "@/lib/kuesioner/dev";
 
 /**
@@ -61,24 +61,26 @@ async function Lembar({
     // Nama semua responden (bukan hanya cakupan ini) ikut disamarkan di kutipan.
     namaDikenal: rekap.baris.map((b) => String(b.answers.nama ?? "")),
   };
-  const props = { judul: rekap.event.title, baris, cakupan: judulCakupan(c), opsi };
+  // Tata letak menyesuaikan banyaknya data (desa/kelompok biasanya sedikit): hemat kertas.
+  const padat = laporanPadat(c, baris.length);
+  const props = { judul: rekap.event.title, baris, cakupan: judulCakupan(c), opsi, padat };
 
   return (
     <div className="flex flex-col gap-4">
-      <PilihEkspor c={c} />
+      <PilihEkspor c={c} padat={padat} />
       {c.format === "lengkap" ? <LaporanKuesionerLengkap {...props} tingkatDaerah={!c.desa} /> : <LaporanKuesioner {...props} />}
     </div>
   );
 }
 
-function PilihEkspor({ c }: { c: Cakupan }) {
+function PilihEkspor({ c, padat }: { c: Cakupan; padat: boolean }) {
   const pilihanKelompok = c.desa ? kelompokDesa(c.desa) : [];
   const perluDesa = c.tingkat !== "daerah" && !c.desa;
   const perluKelompok = c.tingkat === "kelompok" && pilihanKelompok.length > 0 && !c.kelompok;
   return (
     <section className="mx-auto w-full max-w-[297mm] rounded-card bg-surface p-4 text-fg shadow-[0_1px_2px_rgb(0_0_0/0.04)] print:hidden">
       <p className="mb-2 text-sm font-semibold">Pilihan ekspor</p>
-      <FormOtomatis className="grid gap-2 sm:grid-cols-4">
+      <FormOtomatis className="grid gap-2 sm:grid-cols-5">
         <label className="text-xs text-muted">
           Tingkat
           <select name="tingkat" defaultValue={c.tingkat} className={`${INPUT_CLASS} mt-1 w-full`}>
@@ -130,7 +132,22 @@ function PilihEkspor({ c }: { c: Cakupan }) {
             <option value="lengkap">Laporan lengkap terperinci (rahasia)</option>
           </select>
         </label>
+        <label className="text-xs text-muted">
+          Tata letak
+          <select name="tata" defaultValue={c.tata} className={`${INPUT_CLASS} mt-1 w-full`}>
+            <option value="otomatis">Otomatis (menyesuaikan data)</option>
+            <option value="padat">Padat (hemat kertas)</option>
+            <option value="penuh">{c.format === "ringkas" ? "Slide penuh (untuk layar)" : "Penuh (semua pilihan)"}</option>
+          </select>
+        </label>
       </FormOtomatis>
+      <p className="mt-2 text-xs text-muted">
+        {padat
+          ? `Tata letak padat: pilihan jawaban yang tidak dipilih siapa pun diringkas dalam satu baris${c.format === "ringkas" ? " dan topik disusun berurutan tanpa jeda halaman" : ""}, supaya hemat kertas.${c.format === "ringkas" ? " Untuk ditayangkan di layar, pilih Slide penuh." : ""}`
+          : c.format === "ringkas"
+            ? "Tata letak slide penuh: satu topik per halaman, cocok untuk ditayangkan di layar."
+            : "Tata letak penuh: semua pilihan jawaban ditampilkan, termasuk yang tidak dipilih."}
+      </p>
       {(perluDesa || perluKelompok) && (
         <p className="mt-2 text-xs text-muted">
           {perluDesa ? "Silakan pilih desa." : "Silakan pilih kelompok."} Sementara ini laporan menampilkan{" "}

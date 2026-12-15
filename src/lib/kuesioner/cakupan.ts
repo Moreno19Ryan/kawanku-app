@@ -8,8 +8,16 @@ import { BERSEDIA_TERLIBAT } from "./usia-mandiri";
 
 export type FormatLaporan = "ringkas" | "lengkap";
 export type TingkatLaporan = "daerah" | "desa" | "kelompok";
+/**
+ * Tata letak: otomatis (menyesuaikan banyaknya data), penuh (slide satu
+ * topik per halaman & semua pilihan jawaban), atau padat (hemat kertas).
+ */
+export type TataLaporan = "otomatis" | "penuh" | "padat";
 /** Daerah = seluruh desa & kelompok; desa/kelompok hanya berlaku bila wilayahnya sudah dipilih. */
-export type Cakupan = { tingkat: TingkatLaporan; desa?: string; kelompok?: string; format: FormatLaporan };
+export type Cakupan = { tingkat: TingkatLaporan; desa?: string; kelompok?: string; format: FormatLaporan; tata: TataLaporan };
+
+/** Batas responden: sampai sebanyak ini laporan otomatis dipadatkan (juga di tingkat daerah). */
+export const BATAS_PADAT = 40;
 
 const satu = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
 
@@ -22,7 +30,24 @@ export function bacaCakupan(p: Record<string, string | string[] | undefined>): C
   const tingkat: TingkatLaporan = t === "daerah" || t === "desa" || t === "kelompok" ? t : kelompok ? "kelompok" : desa ? "desa" : "daerah";
   const desaSah = tingkat !== "daerah" && desa && PILIHAN_DESA.includes(desa) && desa !== DESA_LAINNYA ? desa : undefined;
   const kelompokSah = tingkat === "kelompok" && desaSah && kelompok && kelompokDesa(desaSah).includes(kelompok) ? kelompok : undefined;
-  return { tingkat, desa: desaSah, kelompok: kelompokSah, format: satu(p.format) === "lengkap" ? "lengkap" : "ringkas" };
+  const tata = satu(p.tata);
+  return {
+    tingkat,
+    desa: desaSah,
+    kelompok: kelompokSah,
+    format: satu(p.format) === "lengkap" ? "lengkap" : "ringkas",
+    tata: tata === "penuh" || tata === "padat" ? tata : "otomatis",
+  };
+}
+
+/**
+ * Laporan dipadatkan? Otomatis: ya untuk tingkat desa/kelompok (datanya
+ * lebih sedikit) atau bila respondennya tidak lebih dari `BATAS_PADAT`, supaya
+ * tidak banyak ruang kosong saat dicetak.
+ */
+export function laporanPadat(c: Cakupan, responden: number): boolean {
+  if (c.tata !== "otomatis") return c.tata === "padat";
+  return Boolean(c.desa) || responden <= BATAS_PADAT;
 }
 
 export function judulCakupan(c: Cakupan): string {
