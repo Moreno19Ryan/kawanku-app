@@ -13,7 +13,7 @@ import { alamatSitus } from "@/lib/situs";
  */
 export const maxDuration = 300;
 
-const JALUR_BOLEH = [/^\/cetak\/kuesioner\/[a-z0-9-]+$/];
+const JALUR_BOLEH = [/^\/cetak\/kuesioner\/[a-z0-9-]+$/, /^\/cetak\/rekap$/, /^\/cetak\/laporan$/];
 
 /** Asal yang boleh dibuka peramban server (cegah SSRF lewat header Host). */
 function asalAman(req: NextRequest): string | null {

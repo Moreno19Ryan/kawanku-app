@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Sparkles } from "lucide-react";
-import { TombolCetak } from "@/components/absensi/tombol-cetak";
 import { CatatanAsisten } from "@/components/asisten/catatan-asisten";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
+import { TombolUnduhPdf } from "@/components/dokumen/tombol-unduh-pdf";
 import { Batang, LATAR_NADA, LegendaKehadiran, nadaPersen, Ubin } from "@/components/dokumen/warna";
 import { bulanWib, daftarBulan, namaBulan } from "@/lib/absensi/laporan-hitung";
 import { bacaParamLaporan, getLaporan } from "@/lib/absensi/laporan";
@@ -14,10 +14,14 @@ import { getAksesKegiatan } from "@/lib/kegiatan/akses";
 import { getRekapPengajar } from "@/lib/kegiatan/rekap-pengajar";
 import { tanggalJam } from "@/lib/waktu";
 
-export const metadata: Metadata = {
-  title: "Laporan bulanan",
-  robots: { index: false },
-};
+/** Judul halaman = nama berkas PDF yang diunduh. */
+export async function generateMetadata({ searchParams }: PageProps<"/cetak/laporan">): Promise<Metadata> {
+  await connection();
+  const q = await searchParams;
+  const bulan = typeof q.bulan === "string" && daftarBulan(12).includes(q.bulan) ? q.bulan : bulanWib(new Date().toISOString());
+  const judul = `Laporan Bulanan ${namaBulan(bulan)}`;
+  return { title: { absolute: q.peserta === "generus" ? `${judul} (Generus)` : judul }, robots: { index: false } };
+}
 
 /** Laporan bulanan kehadiran & kegiatan (A4 tegak, di luar layout admin). */
 export default function CetakLaporanPage({ searchParams }: PageProps<"/cetak/laporan">) {
@@ -65,9 +69,9 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
       <style>{`@page { size: A4 portrait; margin: 12mm; }`}</style>
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <p className="text-sm text-paper-muted">
-          Pratinjau cetak. Pilih &ldquo;Simpan sebagai PDF&rdquo; di jendela cetak untuk membuat PDF.
+          Pratinjau dokumen. Unduh PDF untuk menyimpan atau membagikan berkasnya.
         </p>
-        <TombolCetak />
+        <TombolUnduhPdf />
       </div>
 
       <article className="flex flex-col gap-5 bg-paper text-[10pt] text-paper-fg">
