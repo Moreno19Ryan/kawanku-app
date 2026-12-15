@@ -280,7 +280,8 @@ setiap sesi.
    - **Per kegiatan**: pilih satu sesi.
 2. **Pratinjau** langsung tampil di bawah filter. Tampilannya sama persis
    dengan hasil cetak.
-3. **Cetak / PDF** membuka `/cetak/rekap`, halaman tanpa navigasi dengan
+3. **Cetak / PDF** membuka `/cetak/rekap` (tombol "Unduh PDF", dibuat di
+   server lewat `/api/pdf`, lihat `docs/asisten.md`), halaman tanpa navigasi dengan
    `KopDokumen` dan warna makna (H hijau, I biru, S oranye, A merah; persen
    kehadiran berwarna). Rekap bulanan dicetak A4 mendatar, rekap per
    kegiatan A4 tegak.
@@ -394,7 +395,7 @@ generus, admin kelompok hanya kelompoknya). Hak akses: `absensi.lihat`.
   diubah/dihapus). Asisten tidak lagi mengingatkan jamaah yang sudah disapa
   dalam 14 hari terakhir.
 - **Laporan bulanan**: `/cetak/laporan?bulan=YYYY-MM&wilayah=&peserta=`
-  (A4, `KopDokumen`): ringkasan, sorotan, kehadiran per kegiatan/kelompok/
+  (A4, `KopDokumen`, tombol "Unduh PDF"): ringkasan, sorotan, kehadiran per kegiatan/kelompok/
   kategori, pengajar bulan itu, tindak lanjut (perlu disapa + status
   sapaan), dan yang rajin. Dihitung dari data saat dibuka (`getLaporan(...,
   { bulan })`), tanpa tabel baru. Tautannya ada di Laporan kehadiran; tanggal

@@ -3,14 +3,17 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Download } from "lucide-react";
 import { DokumenRekap } from "@/components/absensi/dokumen-rekap";
-import { TombolCetak } from "@/components/absensi/tombol-cetak";
+import { TombolUnduhPdf } from "@/components/dokumen/tombol-unduh-pdf";
 import { buttonClass } from "@/components/ui/button";
-import { bacaParamRekap, getRekap, queryRekap } from "@/lib/absensi/rekap";
+import { bacaParamRekap, getRekap, namaBulan, queryRekap } from "@/lib/absensi/rekap";
 
-export const metadata: Metadata = {
-  title: "Cetak rekap absensi",
-  robots: { index: false },
-};
+/** Judul halaman = nama berkas PDF yang diunduh. */
+export async function generateMetadata({ searchParams }: PageProps<"/cetak/rekap">): Promise<Metadata> {
+  await connection();
+  const p = bacaParamRekap(await searchParams);
+  const judul = p.jenis === "sesi" ? "Rekap Absensi Pertemuan" : `Rekap Absensi ${namaBulan(p.bulan)}`;
+  return { title: { absolute: p.peserta === "generus" ? `${judul} (Generus)` : judul }, robots: { index: false } };
+}
 
 /** Lembar cetak rekap absensi (di luar layout admin). Bulanan = A4 mendatar. */
 export default function CetakRekapPage({ searchParams }: PageProps<"/cetak/rekap">) {
@@ -35,14 +38,14 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
       <style>{`@page { size: A4 ${param.jenis === "bulan" ? "landscape" : "portrait"}; margin: 10mm; }`}</style>
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <p className="text-sm text-paper-muted">
-          Pratinjau cetak. Pilih &ldquo;Simpan sebagai PDF&rdquo; di jendela cetak untuk membuat PDF.
+          Pratinjau dokumen. Unduh PDF untuk menyimpan atau membagikan berkasnya.
         </p>
         <div className="flex flex-wrap gap-2">
           <a href={`/api/rekap?${queryRekap(rekap.param)}`} className={buttonClass("netral")}>
             <Download className="size-4" aria-hidden />
             Unduh Excel (CSV)
           </a>
-          <TombolCetak />
+          <TombolUnduhPdf />
         </div>
       </div>
       <DokumenRekap rekap={rekap} dicetak={new Date().toISOString()} />

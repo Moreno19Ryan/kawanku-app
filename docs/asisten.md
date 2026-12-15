@@ -252,14 +252,18 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
   Asisten di Beranda & laporan bulanan kehadiran belum diubah (menyusul).
 - **Unduh PDF** (Reno, 15 Des 2026: dialog cetak browser lama sekali untuk
   laporan panjang): tombol "Unduh PDF" (`TombolUnduhPdf`) menggantikan
-  "Cetak" di laporan kuesioner. PDF dibuat di server oleh `/api/pdf`:
+  "Cetak" di laporan kuesioner, rekap absensi (`/cetak/rekap`), dan laporan
+  bulanan (`/cetak/laporan`); kartu QR & slip akun tetap "Cetak" karena
+  memang untuk dicetak di kertas. PDF dibuat di server oleh `/api/pdf`:
   peramban tanpa layar (`@sparticuz/chromium` + `puppeteer-core`,
   `src/lib/pdf/peramban.ts`) membuka halaman cetak yang sama dengan cookie
-  sesi pemohon, lalu mencetaknya sesuai `@page` (A4 mendatar). Hak akses
+  sesi pemohon, lalu mencetaknya sesuai `@page` halamannya (kuesioner A4 mendatar; rekap bulanan mendatar,
+  rekap per kegiatan & laporan bulanan tegak). Hak akses
   tetap dijaga halamannya (dialihkan = ditolak); hanya jalur di
   `JALUR_BOLEH` yang bisa diunduh, dan asalnya dibatasi ke domain produksi,
   `*.vercel.app`, atau localhost. Nama file = judul halaman
-  (`namaFileLaporan()`). Uji lokal: 92 halaman ± 4 detik.
+  (`namaFileLaporan()`; rekap/laporan: "Rekap Absensi <bulan>", "Laporan
+  Bulanan <bulan>", + "(Generus)" bila disaring). Uji lokal: 92 halaman ± 4 detik.
 - **Kata kasar** (`src/lib/teks/kata-kasar.ts`): daftar makian Indonesia,
   Jawa, Sunda, gaul & Inggris (termasuk plesetan angka/simbol, huruf
   berulang, huruf dipisah spasi/titik). Form kuesioner menolak isian teks
