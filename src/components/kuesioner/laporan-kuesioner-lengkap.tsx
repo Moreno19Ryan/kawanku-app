@@ -1,6 +1,6 @@
 import { Lock } from "lucide-react";
 import { CatatanAsisten } from "@/components/asisten/catatan-asisten";
-import { TombolCetak } from "@/components/absensi/tombol-cetak";
+import { TombolUnduhPdf } from "@/components/dokumen/tombol-unduh-pdf";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
 import { LATAR_NADA, nadaSkala, Ubin, type Nada } from "@/components/dokumen/warna";
 import { LaporanDaerahRinci } from "@/components/kuesioner/laporan-daerah-rinci";
@@ -195,7 +195,7 @@ export function LaporanKuesionerLengkap({
           Laporan lengkap memuat nama dan nomor WhatsApp responden yang bersedia terlibat. Serahkan hanya kepada pengurus
           yang berwenang.
         </p>
-        <TombolCetak />
+        <TombolUnduhPdf />
       </div>
 
       <article className="mx-auto w-full max-w-[297mm] bg-paper px-[12mm] py-[10mm] text-[9pt] text-paper-fg shadow-sm print:max-w-none print:p-0 print:shadow-none">

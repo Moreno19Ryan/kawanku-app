@@ -12,7 +12,7 @@ import { bacaCakupan, judulCakupan, laporanPadat, namaFileLaporan, saringCakupan
 import { getRekapEvent } from "@/lib/kuesioner/dev";
 
 /**
- * Judul halaman = nama file saat "Simpan sebagai PDF", jadi dibedakan per
+ * Judul halaman = nama file "Unduh PDF" (/api/pdf), jadi dibedakan per
  * format & wilayah (tanpa "(1)" di belakang): mis. "Laporan Kuesioner
  * Ringkas - Daerah Bekasi Timur - 14 Des 2026".
  */
