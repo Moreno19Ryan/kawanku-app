@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Pembuat PDF di server (/api/pdf): biner Chromium tidak ikut dibundel.
   serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
+  // Folder bin/ (Chromium terkompresi) dibaca lewat path, bukan require, jadi
+  // tidak terlacak otomatis; tanpa ini fungsi /api/pdf di Vercel gagal.
+  outputFileTracingIncludes: {
+    "/api/pdf": ["./node_modules/@sparticuz/chromium/bin/**"],
+  },
   turbopack: {
     rules: {
       "*.css": {
