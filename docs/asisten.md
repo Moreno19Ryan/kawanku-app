@@ -226,6 +226,16 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
     terpendek, tiap kolom mengalir sendiri antarhalaman), tabel boleh
     terpotong antarbaris, Catatan Asisten hanya menahan per butir. Slide
     "Suara muda-mudi" memperbesar huruf bila kutipannya sedikit.
+  - **Tata letak adaptif** (Reno, 15 Des 2026; pilihan "Tata letak" di
+    halaman laporan, `laporanPadat()` di `src/lib/kuesioner/cakupan.ts`):
+    Otomatis = **padat** untuk ekspor satu desa/kelompok atau responden
+    ≤ `BATAS_PADAT` (40), selain itu penuh. Ringkas padat = dokumen A4
+    mendatar (bukan slide): ubin, Catatan Asisten, lalu kartu pertanyaan
+    disusun masonry 3 kolom (`KOLOM_FLOAT`, kolom float supaya tiap kolom
+    mengalir sendiri antarhalaman; kartu boleh terbelah, judul menempel).
+    Pilihan yang tidak dipilih siapa pun dirangkum satu baris "Tidak
+    dipilih: ...", bukan baris 0%. Lengkap padat memakai aturan yang sama
+    di rekap pertanyaan. Penuh = slide/tabel lengkap seperti sebelumnya.
 - **Kata kasar** (`src/lib/teks/kata-kasar.ts`): daftar makian Indonesia,
   Jawa, Sunda, gaul & Inggris (termasuk plesetan angka/simbol, huruf
   berulang, huruf dipisah spasi/titik). Form kuesioner menolak isian teks

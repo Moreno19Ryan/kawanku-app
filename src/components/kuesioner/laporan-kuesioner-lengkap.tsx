@@ -52,34 +52,62 @@ function SelWilayah({ r, tebal = false }: { r: BarisWilayah; tebal?: boolean }) 
 }
 
 /**
+ * Satu dari tiga kolom kartu. Float, bukan flex/grid: Chrome memindahkan
+ * seluruh baris flex/grid ke halaman berikutnya bila satu kartu pertama saja
+ * tidak muat, sedangkan kolom float pindah halaman sendiri-sendiri.
+ */
+export const KOLOM_FLOAT = "float-left mr-[3mm] w-[calc((100%-6mm)/3)] last:mr-0 [&>*]:mb-[3mm]";
+
+/**
  * Susun kartu pertanyaan ke beberapa kolom ala "masonry": urut nomor, setiap
  * kartu masuk ke kolom yang paling pendek (perkiraan tinggi = baris judul +
- * baris opsi). Tiap kolom mengalir sendiri antarhalaman saat dicetak, jadi
- * tidak ada baris kartu yang terdorong utuh dan menyisakan ruang kosong.
+ * baris opsi). Tiap kolom mengalir sendiri antarhalaman saat dicetak
+ * (`KOLOM_FLOAT`), jadi tidak ada baris kartu yang terdorong utuh dan
+ * menyisakan ruang kosong.
  */
-function susunKolom(daftar: TabelPertanyaan[], jumlah: number): TabelPertanyaan[][] {
+function susunKolom(daftar: TabelPertanyaan[], jumlah: number, padat = false): TabelPertanyaan[][] {
   const kolom = Array.from({ length: jumlah }, () => ({ isi: [] as TabelPertanyaan[], tinggi: 0 }));
   for (const t of daftar) {
     const k = kolom.reduce((a, b) => (b.tinggi < a.tinggi ? b : a));
     k.isi.push(t);
-    k.tinggi += 3 + Math.ceil(`${t.no}. ${t.label}`.length / 48) + t.baris.length;
+    // Padat: hanya pilihan yang dipilih, ditambah satu-dua baris "Tidak dipilih".
+    const nol = t.baris.filter((r) => r.jumlah === 0).reduce((j, r) => j + r.label.length + 2, 0);
+    const isi = padat ? t.baris.filter((r) => r.jumlah > 0).length + (nol ? Math.ceil(nol / 60) : 0) : t.baris.length;
+    k.tinggi += 3 + Math.ceil(`${t.no}. ${t.label}`.length / 48) + isi;
   }
   return kolom.map((k) => k.isi);
 }
 
-function TabelOpsiKecil({ t }: { t: TabelPertanyaan }) {
+/** Pilihan jawaban yang tidak dipilih siapa pun (tata letak padat: diringkas satu baris). */
+export function TidakDipilih({ t, className = "" }: { t: TabelPertanyaan; className?: string }) {
+  const nol = t.baris.filter((r) => r.jumlah === 0).map((r) => r.label);
+  return nol.length ? (
+    <p className={`leading-snug text-paper-muted ${className}`}>
+      <span className="font-semibold">Tidak dipilih:</span> {nol.join(", ")}
+    </p>
+  ) : null;
+}
+
+function TabelOpsiKecil({ t, padat = false }: { t: TabelPertanyaan; padat?: boolean }) {
+  const baris = padat ? t.baris.filter((r) => r.jumlah > 0) : t.baris;
   return (
-    <div className="break-inside-avoid rounded-[2mm] border border-paper-muted/30 px-[3mm] py-[2mm]">
-      <p className="text-[8.5pt] leading-snug font-semibold">
-        {t.no}. {t.label}
-      </p>
-      <p className="mb-[1mm] text-[7pt] text-paper-muted">
-        {t.n} menjawab{t.jenis === "banyak" ? " · boleh lebih dari satu" : ""}
-      </p>
+    // Padat: boleh terbelah antarhalaman (garis tepi diulang, judul menempel pada baris pertama),
+    // supaya tidak ada kolom yang terdorong utuh ke halaman berikutnya.
+    <div
+      className={`rounded-[2mm] border border-paper-muted/30 px-[3mm] py-[2mm] ${padat ? "[box-decoration-break:clone]" : "break-inside-avoid"}`}
+    >
+      <div className="break-after-avoid break-inside-avoid">
+        <p className="text-[8.5pt] leading-snug font-semibold">
+          {t.no}. {t.label}
+        </p>
+        <p className="mb-[1mm] text-[7pt] text-paper-muted">
+          {t.n} menjawab{t.jenis === "banyak" ? " · boleh lebih dari satu" : ""}
+        </p>
+      </div>
       <table className="w-full text-[7.5pt]">
         <tbody>
-          {t.baris.map((r) => (
-            <tr key={r.label}>
+          {baris.map((r) => (
+            <tr key={r.label} className="break-inside-avoid">
               <td className="py-[0.4mm] pr-2">{r.label}</td>
               <td className="py-[0.4mm] text-right tabular-nums">{r.jumlah}</td>
               <td className="w-[13mm] py-[0.4mm] text-right font-semibold tabular-nums">{desimal(r.persen)}%</td>
@@ -87,6 +115,7 @@ function TabelOpsiKecil({ t }: { t: TabelPertanyaan }) {
           ))}
         </tbody>
       </table>
+      {padat && <TidakDipilih t={t} className="mt-[0.8mm] text-[7pt]" />}
     </div>
   );
 }
@@ -108,6 +137,7 @@ export function LaporanKuesionerLengkap({
   cakupan,
   opsi,
   tingkatDaerah = false,
+  padat = false,
 }: {
   judul: string;
   baris: BarisRespons[];
@@ -118,6 +148,8 @@ export function LaporanKuesionerLengkap({
    * sebaran jawaban per desa & jawaban per responden (`LaporanDaerahRinci`).
    */
   tingkatDaerah?: boolean;
+  /** Tata letak padat (data sedikit): pilihan yang tidak dipilih diringkas. */
+  padat?: boolean;
 }) {
   const a = analisisKuesioner(baris, opsi);
   const periode = a.pertama && a.terakhir ? (tgl(a.pertama) === tgl(a.terakhir) ? tgl(a.pertama) : `${tgl(a.pertama)} – ${tgl(a.terakhir)}`) : "belum ada jawaban";
@@ -246,11 +278,12 @@ export function LaporanKuesionerLengkap({
         <CatatanAsisten temuan={a.catatan} tampilCara={false} />
 
         <Judul>{no()}. Rekap setiap pertanyaan</Judul>
-        <div className="flex items-start gap-[3mm]">
-          {susunKolom([...a.profil, ...a.pertanyaan].filter((x) => x.n > 0).sort((x, y) => parseFloat(x.no) - parseFloat(y.no) || x.no.localeCompare(y.no)), 3).map((kolom, i) => (
-            <div key={i} className="flex min-w-0 flex-1 flex-col gap-[3mm]">
+        {/* Kolom float (bukan flex/grid): saat dicetak setiap kolom pindah halaman sendiri-sendiri. */}
+        <div className="flow-root">
+          {susunKolom([...a.profil, ...a.pertanyaan].filter((x) => x.n > 0).sort((x, y) => parseFloat(x.no) - parseFloat(y.no) || x.no.localeCompare(y.no)), 3, padat).map((kolom, i) => (
+            <div key={i} className={KOLOM_FLOAT}>
               {kolom.map((t) => (
-                <TabelOpsiKecil key={t.key} t={t} />
+                <TabelOpsiKecil key={t.key} t={t} padat={padat} />
               ))}
             </div>
           ))}
