@@ -1,5 +1,5 @@
 import { CatatanAsisten } from "@/components/asisten/catatan-asisten";
-import { TombolCetak } from "@/components/absensi/tombol-cetak";
+import { TombolUnduhPdf } from "@/components/dokumen/tombol-unduh-pdf";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
 import { TombolLayar } from "@/components/dokumen/tombol-layar";
 import { KOLOM_FLOAT, TidakDipilih } from "@/components/kuesioner/laporan-kuesioner-lengkap";
@@ -421,7 +421,7 @@ export function LaporanKuesioner({
             Tata letak padat (hemat kertas): topik disusun berurutan, pilihan yang tidak dipilih siapa pun diringkas. Untuk
             ditayangkan di layar, pilih tata letak Slide penuh.
           </p>
-          <TombolCetak />
+          <TombolUnduhPdf />
         </div>
         <article className="mx-auto w-full max-w-[297mm] bg-paper px-[11mm] py-[9mm] text-paper-fg shadow-sm print:max-w-none print:p-0 print:shadow-none">
           <KopDokumen judul="Laporan Ringkas Hasil Kuesioner" keterangan={`${judul} · ${cakupan} · ${periode}`} logoKustom={<LogoKuesioner tinggi={40} />} logoKanan />
@@ -485,11 +485,11 @@ export function LaporanKuesioner({
       <div className="mx-auto flex w-full max-w-[297mm] flex-wrap items-center justify-between gap-3 print:hidden">
         <p className="text-sm text-paper-muted">
           Pratinjau {TOTAL} slide A4 mendatar. &ldquo;Tampilkan di layar&rdquo; untuk proyektor (pindah slide dengan tombol panah,
-          keluar dengan Esc), atau &ldquo;Cetak&rdquo; lalu &ldquo;Simpan sebagai PDF&rdquo;.
+          keluar dengan Esc), atau &ldquo;Unduh PDF&rdquo; untuk menyimpan berkasnya.
         </p>
         <div className="flex gap-2">
           <TombolLayar target="slide-kuesioner" />
-          <TombolCetak />
+          <TombolUnduhPdf />
         </div>
       </div>
 

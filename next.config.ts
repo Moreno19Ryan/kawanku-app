@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
     WAKTU_BUILD: new Date().toISOString(),
   },
   partialPrefetching: true,
+  // Pembuat PDF di server (/api/pdf): biner Chromium tidak ikut dibundel.
+  serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
   turbopack: {
     rules: {
       "*.css": {
