@@ -427,7 +427,7 @@ export function LaporanKuesioner({
           <KopDokumen judul="Laporan Ringkas Hasil Kuesioner" keterangan={`${judul} · ${cakupan} · ${periode}`} logoKustom={<LogoKuesioner tinggi={40} />} logoKanan />
           <div className="mt-[4mm]">{ubin}</div>
           <div className="mt-[4mm]">
-            <CatatanAsisten maks={4} tampilCara={false} temuan={a.catatan} />
+            <CatatanAsisten maks={3} tampilCara={false} temuan={a.catatan} />
           </div>
           <div className="mt-[4mm] flow-root">
             {kolom.map((k, i) => (

@@ -236,6 +236,20 @@ lebih tajam dari garis tren biasa dan sulit dijelaskan ke pengurus.
     Pilihan yang tidak dipilih siapa pun dirangkum satu baris "Tidak
     dipilih: ...", bukan baris 0%. Lengkap padat memakai aturan yang sama
     di rekap pertanyaan. Penuh = slide/tabel lengkap seperti sebelumnya.
+- **Bahasa Catatan Asisten kuesioner** (Reno, 15 Des 2026: "lebih familiar
+  dengan manusia, tapi tetap sopan"; gaya **bercerita**): setiap temuan
+  disusun "yang terlihat → artinya → langkah yang bisa dicoba", angka
+  sebagai frekuensi alami (`sebagian()` di `src/lib/asisten/kalimat.ts`:
+  "13 dari 26", "separuh", "kira-kira 6 dari 10"), tanpa istilah teknis.
+  Angka teknis (persen, rentang perkiraan, keterkaitan r, uji Fisher, lift)
+  pindah ke `Temuan.teknis`, hanya tampil di laporan **lengkap**
+  (`tampilTeknis`). Beberapa susunan kalimat per temuan dipilih tetap dari
+  data (`pilih()`, hash), jadi cetak ulang data yang sama hasilnya sama.
+  Langkah per kendala hadir (`LANGKAH_KENDALA`) hanya menyangkut cara &
+  suasana, bukan isi materi; diadopsi dari penelitian partisipasi remaja
+  di pengajian (motivasi dari dalam, relevansi & cara penyampaian, jadwal,
+  teman sebaya). Ringkas padat memuat 3 butir per kelompok, slide 4.
+  Asisten di Beranda & laporan bulanan kehadiran belum diubah (menyusul).
 - **Kata kasar** (`src/lib/teks/kata-kasar.ts`): daftar makian Indonesia,
   Jawa, Sunda, gaul & Inggris (termasuk plesetan angka/simbol, huruf
   berulang, huruf dipisah spasi/titik). Form kuesioner menolak isian teks

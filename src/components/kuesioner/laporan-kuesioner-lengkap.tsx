@@ -275,7 +275,7 @@ export function LaporanKuesionerLengkap({
         </table>
 
         <Judul>{no()}. Catatan Asisten KawanKu</Judul>
-        <CatatanAsisten temuan={a.catatan} tampilCara={false} />
+        <CatatanAsisten temuan={a.catatan} tampilCara={false} tampilTeknis />
 
         <Judul>{no()}. Rekap setiap pertanyaan</Judul>
         {/* Kolom float (bukan flex/grid): saat dicetak setiap kolom pindah halaman sendiri-sendiri. */}

@@ -21,6 +21,7 @@
  */
 import { DESA_BEKASI_TIMUR, TOTAL_KELOMPOK, kelompokDesa } from "@/config/wilayah-bekasi-timur";
 import type { Temuan } from "@/lib/asisten/catatan";
+import { daftarKata, kapital, pilih, sebagian } from "@/lib/asisten/kalimat";
 import { aturanAsosiasi, cakupanRakus } from "@/lib/matematika/logika";
 import { desimal, kekuatan, korelasiSpearman, kuantil, rataRata, ringkas, selangWilson, ujiFisher, type Ringkasan } from "@/lib/matematika/statistik";
 import { adaKataKasar } from "@/lib/teks/kata-kasar";
@@ -468,6 +469,49 @@ type Bahan = {
   aspek: { nilai: string; label: string }[];
 };
 
+/**
+ * Langkah kecil yang bisa dicoba per kendala hadir. Hanya cara/suasana,
+ * bukan isi materi (isi keagamaan ditentukan pengurus/muballigh). Diadopsi
+ * dari temuan penelitian partisipasi remaja di pengajian: motivasi dari
+ * dalam, relevansi & cara penyampaian materi, jadwal, dan teman sebaya.
+ */
+const LANGKAH_KENDALA: Record<string, string> = {
+  "Rasa malas/capek":
+    "Ini wajar dan manusiawi. Suasana pengajian yang lebih segar, waktu yang tidak terlalu larut, dan saling mengajak antarteman biasanya membantu.",
+  "Bentrok jam kerja/shift/kuliah": "Pilihan waktu yang lebih luwes bisa membantu mereka tetap bisa ikut.",
+  "Pengajian terasa monoton":
+    "Cara penyampaian yang lebih beragam, misalnya diskusi, tanya jawab, atau sesi sharing, bisa membuat suasana lebih hidup.",
+  "Tidak ada teman sebaya/merasa minder":
+    "Teman sebaya sangat berpengaruh; ajakan berangkat bareng dan acara keakraban bisa membuat mereka lebih nyaman.",
+  "Jarak/kendaraan/ongkos": "Memasangkan yang butuh barengan dengan yang punya kendaraan bisa jadi langkah sederhana.",
+  "Keasyikan main HP/gim": "Saling mengingatkan antarteman dan kesepakatan waktu HP bersama orang tua bisa membantu.",
+  "Info jadwal mendadak": "Jadwal yang diumumkan jauh hari dan pengingat sehari sebelumnya bisa langsung mengurangi kendala ini.",
+  "Kurang dukungan orang tua": "Silaturahim pengurus ke orang tua bisa membantu menumbuhkan dukungan.",
+  "Minder digabung dengan adik-adik pelajar": "Sesi khusus usia mandiri bisa membuat mereka lebih nyaman.",
+  "Jadwal sekolah/tugas menumpuk": "Waktu pengajian yang tidak berbenturan dengan hari padat sekolah bisa membantu.",
+  "Bangun kesiangan/kurang tidur": "Saling membangunkan dan mengingatkan antarteman bisa membantu.",
+};
+
+/** "Kegiatan: Kuliah" → "yang kuliah"; untuk kalimat pola. */
+function siapa(s: string): string {
+  const [jenis, ...sisa] = s.split(": ");
+  const isi = sisa.join(": ");
+  if (jenis === "Kegiatan") return `yang ${isi.toLowerCase()}`;
+  if (jenis === "Usia") return `yang berusia ${isi}${/tahun/i.test(isi) ? "" : " tahun"}`;
+  if (jenis === "Kendala") return `yang terkendala “${isi.toLowerCase()}”`;
+  return `dengan ${frasa(s)}`;
+}
+
+/** "Kehadiran: jarang" → "cenderung jarang hadir". */
+function cenderung(s: string): string {
+  const [jenis, ...sisa] = s.split(": ");
+  const isi = sisa.join(": ");
+  if (jenis === "Kehadiran") return isi === "rutin" ? "cenderung rajin hadir" : isi === "jarang" ? "cenderung jarang hadir" : "cenderung hanya kadang-kadang hadir";
+  if (jenis === "Kendala") return `cenderung terkendala “${isi.toLowerCase()}”`;
+  if (jenis === "Waktu") return `cenderung bisa hadir pada “${isi.toLowerCase()}”`;
+  return `cenderung ${frasa(s)}`;
+}
+
 function susunCatatan(b: Bahan): Temuan[] {
   const hasil: Temuan[] = [];
   const n = b.baris.length;
@@ -475,44 +519,73 @@ function susunCatatan(b: Bahan): Temuan[] {
   const cari = (key: string) => b.pertanyaan.find((p) => p.key === key);
   const pilihan = (key: string, buang: string[] = []) => b.baris.map((r) => daftar(r.answers[key]).filter((x) => !buang.includes(x)));
   const skor = (r: BarisRespons) => SKOR_HADIR[teks(r.answers.frekuensi_hadir)];
+  /** Susunan kalimat tetap untuk data yang sama, berganti antarlaporan. */
+  const ragam = <T,>(id: string, varian: readonly T[]) => pilih(`${id}|${n}`, varian);
 
-  // Statistika: kehadiran rutin.
+  // Kehadiran rutin.
   const hadir = cari("frekuensi_hadir");
   if (hadir?.n) {
     const rutin = hadir.baris.filter((r) => r.label === "Hampir selalu" || r.label === "Sering").reduce((s, r) => s + r.jumlah, 0);
     const p = rutin / hadir.n;
     const ci = selangWilson(rutin, hadir.n);
+    const bagian = sebagian(p);
+    const fakta = `${rutin} dari ${hadir.n} muda-mudi yang mengisi hampir selalu atau sering datang dalam 3 bulan terakhir`;
     hasil.push({
       nada: p >= 0.5 ? "baik" : "perhatian",
-      judul: `${persen(p)} hadir rutin`,
+      judul:
+        p >= 0.75
+          ? "Sebagian besar muda-mudi sudah rajin hadir"
+          : p >= 0.5
+            ? `${kapital(bagian === "separuh" ? "separuh" : "lebih dari separuh")} muda-mudi sudah rajin hadir`
+            : `Baru ${bagian} muda-mudi yang rajin hadir`,
       isi:
-        `${rutin} dari ${hadir.n} responden hadir hampir selalu atau sering dalam 3 bulan terakhir` +
-        (ci && hadir.n >= 5 ? ` (perkiraan untuk seluruh muda-mudi: ${persen(ci.bawah)}–${persen(ci.atas)}).` : "."),
+        p >= 0.5
+          ? ragam("hadir+", [
+              `Alhamdulillah, ${fakta}. Ini modal yang baik.${p < 0.9 ? " Yang belum rutin perlu dirangkul pelan-pelan, bukan ditegur." : ""}`,
+              `${fakta}. Alhamdulillah, semangat ini layak dijaga.${p < 0.9 ? " Sisanya belum rutin; ajakan yang hangat dari teman biasanya lebih mengena daripada teguran." : ""}`,
+            ])
+          : ragam("hadir-", [
+              `${fakta}. Masih banyak yang belum rutin; mereka perlu dirangkul pelan-pelan, bukan ditegur.`,
+              `${fakta}. Artinya lebih banyak yang belum rutin. Mencari tahu kendala mereka (lihat di bawah) bisa menjadi langkah pertama.`,
+            ]),
       cara: "statistika",
+      teknis: `${persen(p)}` + (ci && hadir.n >= 5 ? `; perkiraan untuk seluruh muda-mudi ${persen(ci.bawah)}–${persen(ci.atas)}` : ""),
     });
   }
 
-  // Statistika: kendala terbesar.
+  // Kendala terbesar.
   const kendala = cari("kendala_hadir");
   const kendalaAtas = kendala?.baris.find((r) => r.jumlah && r.label !== LAINNYA);
   if (kendala?.n && kendalaAtas) {
+    const label = kendalaAtas.label.toLowerCase();
     hasil.push({
       nada: "perhatian",
-      judul: `Kendala terbesar: ${kendalaAtas.label.toLowerCase()}`,
+      judul: ragam("kendala", [`Penghalang yang paling sering: ${label}`, `Yang paling banyak menghalangi hadir: ${label}`]),
       isi:
-        `Dipilih ${pr(kendalaAtas.persen)} responden` +
-        (kendalaAtas.bawah != null && kendala.n >= 5 ? ` (perkiraan ${persen(kendalaAtas.bawah)}–${persen(kendalaAtas.atas!)}).` : "."),
+        `${kapital(sebagian(kendalaAtas.persen / 100))} muda-mudi (${kendalaAtas.jumlah} dari ${kendala.n}) menyebutnya. ` +
+        (LANGKAH_KENDALA[kendalaAtas.label] ?? "Ini yang paling dulu perlu dicarikan jalan keluarnya bersama."),
       cara: "statistika",
+      teknis:
+        pr(kendalaAtas.persen) +
+        (kendalaAtas.bawah != null && kendala.n >= 5 ? `; perkiraan ${persen(kendalaAtas.bawah)}–${persen(kendalaAtas.atas!)}` : ""),
     });
   }
 
-  // Struktur data: kendala yang sering bersamaan.
+  // Kendala yang sering bersamaan.
   const pasKendala = pasanganTeratas(pilihan("kendala_hadir", [LAINNYA]), 2);
   if (pasKendala.length) {
+    const p0 = pasKendala[0];
     hasil.push({
       nada: "perhatian",
-      judul: "Kendala yang sering datang bersamaan",
-      isi: pasKendala.map((p) => `“${p.a}” dengan “${p.b}” (${p.jumlah} responden)`).join("; ") + ". Menangani satu bisa ikut meringankan yang lain.",
+      judul: "Ada kendala yang sering datang bersamaan",
+      isi:
+        `${p0.jumlah} muda-mudi merasakan “${p0.a.toLowerCase()}” sekaligus “${p0.b.toLowerCase()}”` +
+        (pasKendala[1] ? `, dan ${pasKendala[1].jumlah} merasakan “${pasKendala[1].a.toLowerCase()}” sekaligus “${pasKendala[1].b.toLowerCase()}”` : "") +
+        ". " +
+        ragam("pasangan", [
+          "Membenahi salah satunya kemungkinan besar ikut meringankan yang lain.",
+          "Karena saling berkaitan, keduanya bisa dicarikan jalan keluarnya sekaligus.",
+        ]),
       cara: "struktur data",
     });
   }
@@ -547,25 +620,37 @@ function susunCatatan(b: Bahan): Temuan[] {
     const medR = kuantil(ipa.map((x) => x.r), 0.5)!;
     const medK = kuantil(ipa.map((x) => x.kinerja), 0.5)!;
     const bandingRutin = (x: (typeof ipa)[number]) =>
-      x.rutinTinggi != null && x.rutinRendah != null
-        ? ` Yang menilainya baik (4–5): ${persen(x.rutinTinggi)} hadir rutin; yang menilainya kurang (1–2): ${persen(x.rutinRendah)}.`
+      x.rutinTinggi != null && x.rutinRendah != null && x.rutinTinggi > x.rutinRendah
+        ? ` Yang menilainya baik, ${sebagian(x.rutinTinggi)} rajin hadir; yang menilainya kurang, ${x.rutinRendah > 0 ? `hanya ${sebagian(x.rutinRendah)}` : "belum ada yang rajin"}.`
         : "";
+    const teknisIpa = (x: (typeof ipa)[number]) =>
+      `nilai ${desimal(x.kinerja, 2)}/5; keterkaitan dengan kehadiran ${kekuatan(x.r)} (r = ${desimal(x.r, 2)})` +
+      (x.rutinTinggi != null && x.rutinRendah != null ? `; hadir rutin ${persen(x.rutinTinggi)} vs ${persen(x.rutinRendah)}` : "");
     const prioritas = ipa.filter((x) => x.r >= medR && x.kinerja <= medK && x.r >= 0.1).sort((x, y) => y.r - x.r || x.kinerja - y.kinerja)[0];
     if (prioritas) {
       hasil.push({
         nada: "saran",
-        judul: `Prioritas perbaikan: “${prioritas.label}”`,
-        isi: `Keterkaitannya dengan kehadiran ${kekuatan(prioritas.r)}, tetapi nilainya ${desimal(prioritas.kinerja, 2)} dari 5 (di bawah aspek lain).${bandingRutin(prioritas)} Memperbaiki aspek ini paling berpeluang menaikkan kehadiran.`,
+        judul: ragam("prioritas", [`Yang paling perlu dibenahi: “${prioritas.label}”`, `Mulai pembenahan dari “${prioritas.label}”`]),
+        isi:
+          `${prioritas.r >= 0.3 ? "Di antara hal yang dinilai, inilah yang paling berkaitan" : "Hal ini ada kaitannya"} dengan rajin-tidaknya muda-mudi datang, tetapi nilainya baru ${desimal(prioritas.kinerja, 1)} dari 5.` +
+          bandingRutin(prioritas) +
+          " " +
+          ragam("prioritas-isi", [
+            "Bila bagian ini dibenahi, InsyaAllah kehadiran ikut membaik.",
+            "Membenahi bagian ini paling berpeluang menaikkan kehadiran.",
+          ]),
         cara: "statistika",
+        teknis: teknisIpa(prioritas),
       });
     }
     const pertahankan = ipa.filter((x) => x.r >= medR && x.kinerja > medK && x !== prioritas).sort((x, y) => y.kinerja - x.kinerja)[0];
     if (pertahankan) {
       hasil.push({
         nada: "baik",
-        judul: `Pertahankan: “${pertahankan.label}”`,
-        isi: `Nilainya ${desimal(pertahankan.kinerja, 2)} dari 5, termasuk yang tertinggi${pertahankan.r >= 0.3 ? `, dan keterkaitannya dengan kehadiran ${kekuatan(pertahankan.r)}` : ""}. Kekuatan yang sudah dirasakan; layak dipertahankan.`,
+        judul: ragam("pertahankan", [`Kekuatan yang perlu dijaga: “${pertahankan.label}”`, `Sudah dirasakan baik: “${pertahankan.label}”`]),
+        isi: `Nilainya ${desimal(pertahankan.kinerja, 1)} dari 5, termasuk yang tertinggi${pertahankan.r >= 0.3 ? ", dan ikut membuat muda-mudi betah hadir" : ""}. Alhamdulillah, layak dipertahankan.`,
         cara: "statistika",
+        teknis: teknisIpa(pertahankan),
       });
     }
   } else {
@@ -573,9 +658,10 @@ function susunCatatan(b: Bahan): Temuan[] {
     if (aspek.length && aspek[0].ringkas.rataRata! < 3.5) {
       hasil.push({
         nada: "perhatian",
-        judul: `Nilai terendah: “${aspek[0].label}”`,
-        isi: `Rata-rata ${desimal(aspek[0].ringkas.rataRata!, 2)} dari 5. Ini prioritas perbaikan pengajian kelompok.`,
+        judul: `Yang nilainya paling rendah: “${aspek[0].label}”`,
+        isi: `Rata-rata baru ${desimal(aspek[0].ringkas.rataRata!, 1)} dari 5. Bagian ini layak dibenahi lebih dulu di pengajian kelompok.`,
         cara: "statistika",
+        teknis: `rata-rata ${desimal(aspek[0].ringkas.rataRata!, 2)}/5`,
       });
     }
   }
@@ -608,75 +694,89 @@ function susunCatatan(b: Bahan): Temuan[] {
       .map((o) => ({ o, j: bagian(kadang, "format_diminati", o) }))
       .sort((x, y) => y.j - x.j)[0];
     const bagianIsi = [
-      kendalaKhas
-        ? `Dibanding yang sudah rutin, lebih banyak terkendala “${kendalaKhas.o.toLowerCase()}” (${persen(kendalaKhas.pk)} berbanding ${persen(kendalaKhas.pr)}).`
-        : "",
+      kendalaKhas ? `Dibanding yang sudah rutin, mereka lebih sering terhalang “${kendalaKhas.o.toLowerCase()}”.` : "",
       waktuK.length >= 2 && jawabWaktu
-        ? `Waktu “${waktuK[0].opsi}” dan “${waktuK[1].opsi}” menjangkau ${persen(waktuK[1].total / jawabWaktu)} dari mereka.`
+        ? `Waktu “${waktuK[0].opsi.toLowerCase()}” dan “${waktuK[1].opsi.toLowerCase()}” cocok untuk ${sebagian(waktuK[1].total / jawabWaktu)} di antara mereka.`
         : "",
-      formatK ? `Format yang paling mereka minati: “${formatK.o}” (${persen(formatK.j / kadang.length)}).` : "",
+      formatK ? `Kegiatan yang paling mereka minati: “${formatK.o.toLowerCase()}”.` : "",
     ].filter(Boolean);
     hasil.push({
       nada: "saran",
-      judul: `Sasaran utama: ${kadang.length} responden yang kadang-kadang hadir`,
-      isi: `Kelompok ini paling dekat untuk diajak lebih rutin. ${bagianIsi.join(" ")}`.trim(),
+      judul: `${kadang.length} muda-mudi yang kadang-kadang hadir paling dekat untuk dirangkul`,
+      isi: `${ragam("kadang", [
+        "Mereka sudah sesekali datang, jadi ajakan kecil bisa sangat berarti.",
+        "Langkah mereka sudah setengah jalan; sedikit dorongan bisa membuat mereka lebih rutin.",
+      ])} ${bagianIsi.join(" ")}`.trim(),
       cara: "statistika",
+      teknis: kendalaKhas
+        ? `terkendala “${kendalaKhas.o}” ${persen(kendalaKhas.pk)} vs ${persen(kendalaKhas.pr)} pada yang rutin (uji Fisher p = ${desimal(kendalaKhas.p, 2)})`
+        : undefined,
     });
   }
 
-  // Algoritma: kombinasi waktu terbaik.
+  // Kombinasi waktu terbaik.
   const waktu = pilihan("waktu_memungkinkan");
   const menjawabWaktu = waktu.filter((w) => w.length).length;
   const cakup = cakupanRakus(waktu, 3);
   if (cakup.length >= 2 && menjawabWaktu) {
     const dua = cakup[1];
+    const tiga = cakup[2];
     hasil.push({
       nada: "saran",
-      judul: `Pilih waktu “${cakup[0].opsi}” dan “${dua.opsi}”`,
+      judul: `Waktu yang paling pas: “${cakup[0].opsi.toLowerCase()}” dan “${dua.opsi.toLowerCase()}”`,
       isi:
-        `Dua waktu ini bersama-sama menjangkau ${dua.total} dari ${menjawabWaktu} responden (${persen(dua.total / menjawabWaktu)}).` +
-        (cakup[2] ? ` Menambah “${cakup[2].opsi}” menjangkau ${persen(cakup[2].total / menjawabWaktu)}.` : ""),
+        `Dengan dua pilihan waktu ini, ${dua.total} dari ${menjawabWaktu} muda-mudi bisa hadir.` +
+        (tiga && tiga.total > dua.total ? ` Bila ditambah “${tiga.opsi.toLowerCase()}”, ${sebagian(tiga.total / menjawabWaktu)} terjangkau.` : ""),
       cara: "algoritma",
+      teknis: `${persen(dua.total / menjawabWaktu)}` + (tiga ? `; dengan waktu ketiga ${persen(tiga.total / menjawabWaktu)}` : ""),
     });
   }
 
-  // Algoritma: format & dukungan prioritas.
+  // Format & dukungan prioritas.
   const format = cari("format_diminati")?.baris.filter((r) => r.jumlah).slice(0, 3) ?? [];
   if (format.length) {
     const pilihFormat = pilihan("format_diminati");
     const jawabFormat = pilihFormat.filter((f) => f.length).length;
     const duaFormat = cakupanRakus(pilihFormat, 2);
+    const [atas, ...lain] = format;
     hasil.push({
       nada: "saran",
-      judul: "Format yang paling diminati",
+      judul: ragam("format", [`Kegiatan yang paling ditunggu: “${atas.label.toLowerCase()}”`, `Paling diminati: “${atas.label.toLowerCase()}”`]),
       isi:
-        format.map((r, i) => `${i + 1}. ${r.label} (${pr(r.persen)})`).join("; ") +
+        `${kapital(sebagian(atas.persen / 100))} muda-mudi memilihnya` +
+        (lain.length ? `, disusul ${daftarKata(lain.map((r) => `“${r.label.toLowerCase()}”`))}` : "") +
         "." +
         (duaFormat.length === 2 && jawabFormat
-          ? ` Menggabungkan “${duaFormat[0].opsi}” dan “${duaFormat[1].opsi}” dalam satu rangkaian kegiatan sudah menjangkau ${persen(duaFormat[1].total / jawabFormat)} responden.`
+          ? ` Memadukan “${duaFormat[0].opsi.toLowerCase()}” dan “${duaFormat[1].opsi.toLowerCase()}” dalam satu rangkaian sudah mencakup pilihan ${sebagian(duaFormat[1].total / jawabFormat)} muda-mudi.`
           : ""),
       cara: "algoritma",
+      teknis: format.map((r) => `${r.label} ${pr(r.persen)}`).join("; "),
     });
   }
   const dukungan = cari("dukungan_dibutuhkan")?.baris.filter((r) => r.jumlah).slice(0, 2) ?? [];
   if (dukungan.length) {
     hasil.push({
       nada: "saran",
-      judul: "Dukungan menuju pernikahan yang paling dibutuhkan",
-      isi: dukungan.map((r) => `${r.label} (${pr(r.persen)})`).join(" dan ") + ".",
+      judul: "Bekal menuju pernikahan yang paling dibutuhkan",
+      isi: `Yang paling banyak diharapkan: ${daftarKata(dukungan.map((r) => `${r.label.toLowerCase()} (${r.jumlah} orang)`))}. Bisa menjadi tema pembekalan berikutnya.`,
       cara: "algoritma",
+      teknis: dukungan.map((r) => `${r.label} ${pr(r.persen)}`).join("; "),
     });
   }
 
-  // Statistika: kesiapan & kenyamanan UNIK/PNKB.
+  // Kesiapan menikah & kenyamanan UNIK/PNKB.
   if (b.kesiapan?.ringkas.n) {
     const r = b.kesiapan.ringkas;
     const siap = b.kesiapan.sebaran[3] + b.kesiapan.sebaran[4];
+    const p = siap / r.n;
     hasil.push({
-      nada: siap / r.n >= 0.5 ? "baik" : "saran",
-      judul: `${persen(siap / r.n)} merasa siap menikah`,
-      isi: `Rata-rata kesiapan ${desimal(r.rataRata!, 2)} dari 5. ${siap} responden memberi nilai 4–5.`,
+      nada: p >= 0.5 ? "baik" : "saran",
+      judul: p >= 0.5 ? `${kapital(sebagian(p))} muda-mudi merasa siap menikah` : `Baru ${sebagian(p)} muda-mudi yang merasa siap menikah`,
+      isi:
+        `${siap} dari ${r.n} memberi nilai 4 atau 5 untuk kesiapan dirinya.` +
+        (p >= 0.5 ? " Alhamdulillah." : " Pembekalan yang menenangkan, bukan mendesak, bisa membantu menumbuhkan kesiapan."),
       cara: "statistika",
+      teknis: `${persen(p)}; rata-rata ${desimal(r.rataRata!, 2)}/5`,
     });
   }
   // Segmentasi: yang merasa belum siap menikah (nilai 1–2): tantangan &
@@ -696,9 +796,10 @@ function susunCatatan(b: Bahan): Temuan[] {
     if (tantangan && butuh) {
       hasil.push({
         nada: "saran",
-        judul: `${belumSiap.length} responden merasa belum siap menikah`,
-        isi: `Tantangan utama mereka: ${tantangan.o.toLowerCase()} (${persen(tantangan.j / belumSiap.length)}); dukungan yang paling dibutuhkan: ${butuh.o.toLowerCase()} (${persen(butuh.j / belumSiap.length)}). Bisa menjadi tema pembekalan berikutnya.`,
+        judul: `${belumSiap.length} muda-mudi merasa belum siap menikah`,
+        isi: `Yang paling terasa berat bagi mereka: ${tantangan.o.toLowerCase()} (${tantangan.j} orang). Yang paling mereka harapkan: ${butuh.o.toLowerCase()} (${butuh.j} orang). Bisa menjadi bahan pembekalan berikutnya, disampaikan sebagai pendampingan, bukan desakan.`,
         cara: "statistika",
+        teknis: `${persen(tantangan.j / belumSiap.length)} dan ${persen(butuh.j / belumSiap.length)} dari yang belum siap`,
       });
     }
   }
@@ -709,30 +810,50 @@ function susunCatatan(b: Bahan): Temuan[] {
     const pernah = unik.n - jml(["Belum pernah ikut"]);
     const kurang = jml(["Kurang nyaman", "Tidak nyaman"]);
     const nyaman = jml(["Sangat nyaman", "Nyaman"]);
+    const biasa = pernah - kurang - nyaman;
     if (pernah >= 3) {
       hasil.push(
         kurang / pernah >= 0.3
           ? {
               nada: "perhatian",
-              judul: `${persen(kurang / pernah)} kurang nyaman dengan acara UNIK/PNKB`,
-              isi: `Dari ${pernah} responden yang pernah ikut. Pendekatannya mungkin perlu dievaluasi.`,
+              judul: "Sebagian merasa kurang nyaman di acara UNIK/PNKB",
+              isi: `${kurang} dari ${pernah} muda-mudi yang pernah ikut merasa kurang atau tidak nyaman. Cara penyelenggaraannya mungkin perlu ditinjau bersama, misalnya dengan menanyakan langsung apa yang membuat mereka canggung.`,
               cara: "statistika",
+              teknis: persen(kurang / pernah),
             }
-          : { nada: "baik", judul: `${persen(nyaman / pernah)} nyaman dengan acara UNIK/PNKB`, isi: `Dari ${pernah} responden yang pernah ikut.`, cara: "statistika" },
+          : nyaman / pernah >= 0.5
+            ? {
+                nada: "baik",
+                judul: "Acara UNIK/PNKB terasa nyaman",
+                isi: `Alhamdulillah, ${nyaman} dari ${pernah} muda-mudi yang pernah ikut merasa nyaman.`,
+                cara: "statistika",
+                teknis: persen(nyaman / pernah),
+              }
+            : {
+                nada: "saran",
+                judul: "Acara UNIK/PNKB belum terasa istimewa",
+                isi: `Dari ${pernah} muda-mudi yang pernah ikut, ${biasa} merasa biasa saja dan ${nyaman} merasa nyaman. Suasana yang lebih akrab dan natural bisa membuat acara ini lebih dinanti.`,
+                cara: "statistika",
+                teknis: `nyaman ${persen(nyaman / pernah)}; biasa saja ${persen(biasa / pernah)}; kurang nyaman ${persen(kurang / pernah)}`,
+              },
       );
     }
   }
 
-  // Struktur data: kesediaan terlibat & kata kunci.
+  // Kesediaan terlibat, keahlian, & masukan terbuka.
   const terlibat = cari("kesediaan_terlibat");
   if (terlibat?.n) {
     const mau = terlibat.baris.filter((r) => r.label !== "Belum dulu").reduce((s, r) => s + r.jumlah, 0);
     if (mau) {
       hasil.push({
         nada: "baik",
-        judul: `${mau} responden bersedia terlibat`,
-        isi: `Mau jadi panitia event muda-mudi atau menyumbang ide (${persen(mau / terlibat.n)}).`,
+        judul: `${mau} muda-mudi siap ikut bergerak`,
+        isi: ragam("terlibat", [
+          "Mereka bersedia menjadi panitia atau menyumbang ide. Libatkan sejak awal perencanaan; yang dilibatkan biasanya lebih rajin dan merasa ikut memiliki.",
+          "Mereka mau menjadi panitia atau menyumbang ide. Memberi mereka peran nyata adalah cara yang baik untuk menjaga semangat.",
+        ]),
         cara: "struktur data",
+        teknis: persen(mau / terlibat.n),
       });
     }
   }
@@ -740,21 +861,21 @@ function susunCatatan(b: Bahan): Temuan[] {
   if (ahli.length >= 2) {
     hasil.push({
       nada: "baik",
-      judul: "Keahlian yang paling banyak dikuasai",
-      isi: ahli.map((k) => `${k.teks} (${k.jumlah})`).join(", ") + ". Bisa jadi bahan menyusun panitia event muda-mudi.",
+      judul: "Bakat yang bisa diberdayakan",
+      isi: `Di antara muda-mudi ada yang menguasai ${daftarKata(ahli.map((k) => `${k.teks.toLowerCase()}${k.jumlah > 1 ? ` (${k.jumlah} orang)` : ""}`))}. Bakat ini bisa dipakai saat menyusun panitia acara.`,
       cara: "struktur data",
     });
   }
   const tema = hitungTema(b.teksBebas);
   if (tema.tema.length) {
+    const [t0, ...tl] = tema.tema.slice(0, 4);
     hasil.push({
       nada: "saran",
-      judul: "Tema masukan terbanyak di jawaban terbuka",
+      judul: "Yang paling banyak disampaikan lewat jawaban terbuka",
       isi:
-        tema.tema
-          .slice(0, 4)
-          .map((t, i) => `${i + 1}. ${t.label} (${t.jumlah} jawaban)`)
-          .join("; ") + ".",
+        `Paling sering soal ${t0.label.toLowerCase()}${t0.jumlah >= 2 ? ` (${t0.jumlah} jawaban)` : ""}` +
+        (tl.length ? `, lalu ${daftarKata(tl.map((t) => t.label.toLowerCase()))}` : "") +
+        ". Suara ini layak dibaca utuh di bagian jawaban terbuka.",
       cara: "struktur data",
     });
   } else {
@@ -763,13 +884,13 @@ function susunCatatan(b: Bahan): Temuan[] {
       hasil.push({
         nada: "saran",
         judul: "Kata yang paling sering muncul di jawaban terbuka",
-        isi: kata.map((k) => `${k.kata} (${k.jumlah})`).join(", ") + ".",
+        isi: `${daftarKata(kata.map((k) => `“${k.kata}”`))}. Suara ini layak dibaca utuh di bagian jawaban terbuka.`,
         cara: "struktur data",
       });
     }
   }
 
-  // Aturan: pola "jika … maka …".
+  // Pola "jika … maka …".
   if (n >= MINIMAL_ANALISIS) {
     const transaksi = b.baris.map((r) => {
       const a = r.answers;
@@ -797,16 +918,17 @@ function susunCatatan(b: Bahan): Temuan[] {
     for (const r of aturan) {
       hasil.push({
         nada: r.maka === "Kehadiran: jarang" || awalan(r.maka) === "Kendala" ? "perhatian" : "saran",
-        judul: `Jika ${frasa(r.jika)}, maka ${frasa(r.maka)}`,
-        isi: `Berlaku pada ${persen(r.confidence)} (${r.jumlah} responden), ${desimal(r.lift)}× lebih sering dibanding rata-rata.`,
+        judul: `Muda-mudi ${siapa(r.jika)} ${cenderung(r.maka)}`,
+        isi: `Pola ini terlihat pada ${r.jumlah} orang, lebih sering daripada muda-mudi pada umumnya. Bisa menjadi bahan pertimbangan saat menyiapkan pendekatan untuk mereka.`,
         cara: "aturan",
+        teknis: `berlaku ${persen(r.confidence)}; ${desimal(r.lift)}× rata-rata`,
       });
     }
   }
 
-  // Statistika: jam ramai & laju jawaban harian. Hanya bila pengisian
-  // tersebar ≥ 2 hari; bila semua diisi di hari acara, jam ramai hanya
-  // mencerminkan jadwal acara, bukan kebiasaan membuka pesan.
+  // Jam ramai & laju jawaban harian. Hanya bila pengisian tersebar ≥ 2 hari;
+  // bila semua diisi di hari acara, jam ramai hanya mencerminkan jadwal acara,
+  // bukan kebiasaan membuka pesan.
   const hariIsi = new Set(b.urut.map((r) => hariWib(r.created_at)));
   if (b.urut.length >= 5 && hariIsi.size >= 2) {
     const jam = Array.from({ length: 24 }, () => 0);
@@ -820,16 +942,17 @@ function susunCatatan(b: Bahan): Temuan[] {
     const melandai = harian.length >= 3 && akhir <= puncak / 3;
     hasil.push({
       nada: "saran",
-      judul: `Kirim pengumuman sekitar pukul ${String(ramai).padStart(2, "0")}.00 WIB`,
+      judul: `Waktu yang baik untuk mengirim pengumuman: sekitar pukul ${String(ramai).padStart(2, "0")}.00 WIB`,
       isi:
-        `Jam paling ramai pengisian (${jam[ramai]} jawaban).` +
-        (melandai ? ` Jawaban harian sudah melandai (${akhir} di hari terakhir, puncak ${puncak}); pengingat ulang bisa membantu.` : ""),
+        "Pada jam inilah paling banyak muda-mudi mengisi kuesioner, tanda banyak yang sedang memegang HP." +
+        (melandai ? " Jawaban harian juga mulai berkurang; pengingat ulang bisa membantu." : ""),
       cara: "statistika",
+      teknis: `${jam[ramai]} jawaban pada jam itu` + (melandai ? `; hari terakhir ${akhir}, puncak ${puncak}` : ""),
     });
   }
 
-  // Statistika (temuan FGD): teman sebaya & kehadiran. Dibandingkan bila
-  // kedua kelompok cukup (≥ 5 orang) supaya selisihnya tidak kebetulan.
+  // Temuan FGD: teman sebaya & kehadiran. Dibandingkan bila kedua kelompok
+  // cukup (≥ 5 orang) supaya selisihnya tidak kebetulan.
   const rutinDari = (rs: BarisRespons[]) => {
     const ada = rs.filter((r) => skor(r) != null);
     return ada.length ? ada.filter((r) => skor(r)! >= 4).length / ada.length : null;
@@ -842,36 +965,38 @@ function susunCatatan(b: Bahan): Temuan[] {
     if (pa != null && pb != null && pa - pb >= 0.15) {
       hasil.push({
         nada: "saran",
-        judul: "Teman sebaya membuat lebih rajin hadir",
-        isi: `Yang punya teman berangkat/hadir bareng ${persen(pa)} hadir rutin, yang tidak punya ${persen(pb)}. ${tanpaTeman.length} responden belum punya teman sebaya di pengajian; ajakan berangkat bareng dan acara keakraban bisa membantu.`,
+        judul: "Punya teman berangkat bareng membuat lebih rajin",
+        isi: `Yang punya teman hadir bareng, ${sebagian(pa)} rajin datang; yang belum punya, ${pb > 0 ? `hanya ${sebagian(pb)}` : "belum ada yang rajin"}. Ada ${tanpaTeman.length} muda-mudi yang belum punya teman di pengajian. Ajakan berangkat bareng dan acara keakraban bisa membantu mereka.`,
         cara: "statistika",
+        teknis: `hadir rutin ${persen(pa)} vs ${persen(pb)}`,
       });
     }
   } else if (tanpaTeman.length >= 3) {
     hasil.push({
       nada: "perhatian",
-      judul: `${tanpaTeman.length} responden tanpa teman sebaya di pengajian`,
-      isi: "Mereka belum punya teman yang biasa berangkat atau hadir bareng. Ajakan berangkat bareng dan acara keakraban bisa membantu.",
+      judul: `${tanpaTeman.length} muda-mudi belum punya teman sebaya di pengajian`,
+      isi: "Mereka belum punya teman yang biasa berangkat atau hadir bareng. Ajakan berangkat bareng dan acara keakraban bisa membuat mereka lebih betah.",
       cara: "statistika",
     });
   }
 
-  // Statistika (usia pelajar): waktu HP/gim di luar keperluan sekolah.
+  // Usia pelajar: waktu HP/gim di luar keperluan sekolah.
   const hp = b.baris.filter((r) => teks(r.answers.waktu_hp));
   if (hp.length >= 5) {
     const lama = hp.filter((r) => ["3–5 jam", "Lebih dari 5 jam"].includes(teks(r.answers.waktu_hp)));
     if (lama.length / hp.length >= 0.3) {
       hasil.push({
         nada: "perhatian",
-        judul: `${persen(lama.length / hp.length)} pelajar main HP/gim lebih dari 3 jam sehari`,
-        isi: `${lama.length} dari ${hp.length} pelajar. Bimbingan mengatur waktu & HP bersama orang tua bisa dibahas di musyawarah.`,
+        judul: "Banyak pelajar asyik dengan HP/gim",
+        isi: `${lama.length} dari ${hp.length} pelajar memakai HP/gim lebih dari 3 jam sehari di luar keperluan sekolah. Pengaturan waktu HP bisa dibahas bersama orang tua di musyawarah, dengan cara mengajak, bukan melarang.`,
         cara: "statistika",
+        teknis: persen(lama.length / hp.length),
       });
     }
   }
 
-  // Aturan (versi 4): tebengan. Yang butuh barengan dibandingkan dengan yang
-  // siap memberi tebengan, supaya pengurus bisa memasangkan.
+  // Tebengan: yang butuh barengan dibandingkan dengan yang siap memberi
+  // tebengan, supaya pengurus bisa memasangkan.
   const kendaraan = b.baris.filter((r) => teks(r.answers.kendaraan));
   if (kendaraan.length >= 3) {
     const butuh = kendaraan.filter((r) => teks(r.answers.kendaraan) === "Tidak ada kendaraan, butuh barengan").length;
@@ -879,25 +1004,26 @@ function susunCatatan(b: Bahan): Temuan[] {
     if (butuh > 0) {
       hasil.push({
         nada: siap >= butuh ? "saran" : "perhatian",
-        judul: `${butuh} responden butuh barengan untuk berangkat mengaji`,
+        judul: `${butuh} muda-mudi butuh barengan untuk berangkat mengaji`,
         isi:
           siap > 0
-            ? `${siap} responden siap memberi tebengan. Keduanya bisa dipasangkan per kelompok (lihat laporan lengkap).`
-            : "Belum ada yang menyatakan siap memberi tebengan; perlu dicarikan barengan oleh pengurus.",
+            ? `Alhamdulillah, ada ${siap} yang siap memberi tebengan. Keduanya bisa dipasangkan per kelompok (daftarnya ada di laporan lengkap).`
+            : "Belum ada yang menyatakan siap memberi tebengan; pengurus perlu membantu mencarikan barengan.",
         cara: "aturan",
       });
     }
   }
 
-  // Statistika (Boarding): kendala asrama terbanyak.
+  // Boarding: kendala asrama terbanyak.
   const asrama = cari("kendala_asrama");
   const asramaAtas = asrama?.baris.find((r) => r.jumlah && r.label !== LAINNYA && r.label !== TIDAK_ADA_KENDALA);
   if (asrama?.n && asramaAtas) {
     hasil.push({
       nada: "perhatian",
-      judul: `Kendala asrama terbanyak: ${asramaAtas.label.toLowerCase()}`,
-      isi: `Dipilih ${asramaAtas.jumlah} dari ${asrama.n} santri yang menjawab.`,
+      judul: `Kendala terbesar di asrama: ${asramaAtas.label.toLowerCase()}`,
+      isi: `${asramaAtas.jumlah} dari ${asrama.n} santri yang menjawab menyebutnya. Layak dibicarakan bersama pengurus asrama.`,
       cara: "statistika",
+      teknis: pr(asramaAtas.persen),
     });
   }
   return hasil;

@@ -14,12 +14,15 @@ export function CatatanAsisten({
   kolom = false,
   maks,
   tampilCara = true,
+  tampilTeknis = false,
 }: {
   temuan: Temuan[];
   /** Keterangan kecil di bawah judul (dilewati bila kosong). */
   pengantar?: string;
   /** Tanda kecil cara hitung di akhir tiap butir. */
   tampilCara?: boolean;
+  /** Angka teknis pendukung di akhir butir (laporan lengkap). */
+  tampilTeknis?: boolean;
   /** Tiga kolom berdampingan (laporan mendatar/layar). */
   kolom?: boolean;
   /** Batas butir per kelompok (urutan = prioritas). */
@@ -43,13 +46,14 @@ export function CatatanAsisten({
                 <Ikon className="size-3.5" aria-hidden />
                 {judul}
               </p>
-              <ul className={`list-disc pl-5 leading-snug text-paper-fg ${kolom ? "space-y-2 text-[10pt]" : "space-y-1 text-[8.5pt]"}`}>
+              <ul className={`list-disc pl-5 leading-snug text-paper-fg ${kolom ? "space-y-2 text-[9.5pt]" : "space-y-1 text-[8.5pt]"}`}>
                 {temuan
                   .filter((t) => t.nada === nada)
                   .slice(0, maks)
                   .map((t) => (
                     <li key={t.judul} className="break-inside-avoid">
                       <span className="font-semibold">{t.judul}.</span> {t.isi}
+                      {tampilTeknis && t.teknis && <span className="ml-1 text-[7pt] text-paper-muted">({t.teknis})</span>}
                       {tampilCara && <span className="ml-1 text-[7pt] whitespace-nowrap text-paper-muted">· {t.cara}</span>}
                     </li>
                   ))}
