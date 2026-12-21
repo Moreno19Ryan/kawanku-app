@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Download } from "lucide-react";
 import { KopDokumen } from "@/components/dokumen/kop-dokumen";
+import { LogoPnkb } from "@/components/pendataan/logo-pnkb";
 import { TombolUnduhPdf } from "@/components/dokumen/tombol-unduh-pdf";
 import { buttonClass } from "@/components/ui/button";
 import { wajibIzin } from "@/lib/auth/admin";
@@ -81,7 +81,7 @@ async function Lembar({ cari }: { cari: Promise<Record<string, string | string[]
           judul={`${JUDUL_USIA_NIKAH}${lengkap ? " (Rahasia)" : ""}`}
           keterangan={`Tim PNKB Daerah Bekasi Timur · ${rekap.baris.length} data · per ${tanggalPanjang(kini)}`}
           logoKanan
-          logoKustom={<Image src="/brand/logo-horizontal.svg" alt="KawanKu" width={Math.round(28 * (458.4 / 68))} height={28} unoptimized />}
+          logoKustom={<LogoPnkb tinggi={64} />}
         />
         {lengkap ? <Lengkap baris={rekap.baris} /> : <Ringkas baris={rekap.baris} />}
         <footer className="border-t border-paper-muted/30 pt-2 text-[8pt] text-paper-muted">
