@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import { createAnonClient } from "@/lib/kuesioner/data";
 import { MINIMAL_DETIK_PENGISIAN, SLUG_USIA_MANDIRI, validasiJawaban } from "@/lib/kuesioner/usia-mandiri";
+import { SLUG_USIA_NIKAH, validasiUsiaNikah } from "@/lib/pendataan/usia-nikah";
 
 /** Event yang punya validator di aplikasi. Event lain ditolak. */
 const VALIDATOR: Record<string, typeof validasiJawaban> = {
   [SLUG_USIA_MANDIRI]: validasiJawaban,
+  [SLUG_USIA_NIKAH]: validasiUsiaNikah,
 };
 
 type Kiriman = { answers?: unknown; durasiDetik?: unknown; kirimId?: unknown; kk_tt?: unknown };

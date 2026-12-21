@@ -8,6 +8,7 @@ import { SaklarEvent } from "@/components/kuesioner/saklar-event";
 import { TombolBatalBukanGanda } from "@/components/kuesioner/bukan-ganda";
 import { GabungGanda, type ResponsGanda } from "@/components/kuesioner/gabung-ganda";
 import { TombolHapusRespons } from "@/components/kuesioner/tombol-hapus-respons";
+import { RekapUsiaNikah } from "@/components/pendataan/rekap-usia-nikah";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
@@ -34,6 +35,7 @@ import {
   type HitungSkala,
 } from "@/lib/kuesioner/rekap";
 import { LANGKAH, SLUG_USIA_MANDIRI, semuaPertanyaan, type Jawaban, type Pertanyaan } from "@/lib/kuesioner/usia-mandiri";
+import { JALUR_USIA_NIKAH, SLUG_USIA_NIKAH } from "@/lib/pendataan/usia-nikah";
 import { alamatSitus } from "@/lib/situs";
 import { rapikanNamaOrang } from "@/lib/teks/nama";
 import { tanggalJam } from "@/lib/waktu";
@@ -41,7 +43,7 @@ import { tanggalJam } from "@/lib/waktu";
 export const metadata: Metadata = { title: "Rekap event" };
 
 /** Halaman publik per event (untuk tautan & QR). */
-const HALAMAN_PUBLIK: Record<string, string> = { [SLUG_USIA_MANDIRI]: "/kuesioner/generus" };
+const HALAMAN_PUBLIK: Record<string, string> = { [SLUG_USIA_MANDIRI]: "/kuesioner/generus", [SLUG_USIA_NIKAH]: JALUR_USIA_NIKAH };
 
 /**
  * Rekap kuesioner event publik. Hanya pengembang (sistem.kelola, dan aal2
@@ -83,6 +85,9 @@ async function Isi({
       </>
     );
   }
+
+  // Pendataan (bukan kuesioner): rekap & laporannya sendiri.
+  if (slug === SLUG_USIA_NIKAH) return <RekapUsiaNikah event={rekap.event} baris={rekap.baris} />;
 
   const { event, baris: semua, arsip, bukanGanda } = rekap;
   const filter: FilterRekap = Object.fromEntries(
