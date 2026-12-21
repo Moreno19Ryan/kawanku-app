@@ -239,6 +239,11 @@ Catatan Next.js 16: file `middleware.ts` sudah diganti namanya menjadi
   (`src/lib/kuesioner/analisis.ts`, angka gabungan saja).
   Pemantau galat: `src/instrumentation.ts` + halaman galat → RPC
   `catat_galat` → Panel pengembang (tabel `galat_aplikasi`, hanya pengembang).
+- Pendataan Usia Nikah (`docs/pendataan-usia-nikah.md`): form publik
+  `/pendataan/usia-nikah` untuk Tim PNKB, memakai tabel event kuesioner
+  (slug `pendataan-usia-nikah-2026-12`); modul `src/lib/pendataan/`;
+  rekap di `/dev/event/[slug]` (cabang khusus), CSV, dan
+  `/cetak/pendataan/usia-nikah` (ringkas/lengkap). Hanya pengembang.
 - Notifikasi HP (`docs/notifikasi.md`): generus menyalakan Web Push
   (`SaklarNotifikasi`); pg_cron `kawanku-kirim-notifikasi` →
   `private.kirim_notifikasi()` → pg_net → `/api/notifikasi/kirim` (rahasia

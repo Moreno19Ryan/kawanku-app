@@ -87,6 +87,7 @@ const RUTE_PUBLIK = [
   "/api/notifikasi/kirim",
   "/api/waktu",
   "/kuesioner",
+  "/pendataan",
   "/api/kuesioner",
 ];
 
